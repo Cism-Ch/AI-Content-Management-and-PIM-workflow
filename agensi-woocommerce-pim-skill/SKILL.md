@@ -1,44 +1,47 @@
 ---
 name: agensi-woocommerce-pim-skill
-description: "Autonomous end-to-end WooCommerce PIM & catalog production workflow (V4.2 Parent-First Audit Gate): interactive offline theme & brand color studio (4 themes + custom #HEX accent with WCAG contrast), verified product sourcing, adaptive editorial formula (compact/standard/longform/custom), 3-persona factual & AIOSEO copywriting, blocking Python QA gates, LONG + SHORT HTML compilation with embedded specifications, Parent-Child WooCommerce CSV export, taxonomy verification, and 4-level existing store ID reconciliation."
-version: "4.2.0"
+description: "Autonomous end-to-end WooCommerce PIM & catalog production workflow (V4.3 Parent-First Audit Gate): automatic EN/FR language detection, interactive offline theme & brand color studio (4 themes + custom #HEX accent with WCAG contrast), verified product sourcing, adaptive editorial formula (compact/standard/longform/custom), 3-persona factual & AIOSEO copywriting, single-command QA + HTML + Parent-Child WooCommerce CSV pipeline, and optional taxonomy verification."
+version: "4.3.0"
 ---
 
-# WooCommerce PIM & Catalog Production Workflow (V4 — Parent-First Audit Gate)
+# WooCommerce PIM & Catalog Production Workflow (V4.3 — Parent-First Audit Gate)
 
-This skill turns raw product requests (single model or full catalog batch, High-Tech or Home Appliances) into **QA-certified Parent Product JSONs**, **responsive LONG + SHORT HTML descriptions** (with full technical specifications embedded inside the LONG HTML), and **import-ready WooCommerce Parent-Child CSV files** (`variable` + `variation`), with optional **store taxonomy checks** and **4-level existing Store ID reconciliation**.
+This skill turns raw product requests (single model or full catalog batch, High-Tech or Home Appliances, in **English or French**) into **QA-certified Parent Product JSONs**, **themed responsive LONG + SHORT HTML descriptions** (with full technical specifications embedded inside the LONG HTML), and **import-ready WooCommerce Parent-Child CSV files** (`variable` + `variation`), with optional **store taxonomy verification**.
 
-All bundled Python scripts run on **Python 3.9+ standard library only** (zero third-party `pip` installs required). Resolve all script and template paths relative to this skill's root directory (`<SKILL_DIR>`).
+All bundled Python scripts run on **Python 3.9+ standard library only** (zero third-party `pip` installs required). Resolve all script and reference paths relative to this skill's root directory (`<SKILL_DIR>`).
+
+For a complete, 100% QA-passing reference structure before drafting, inspect `<SKILL_DIR>/reference/example-product.json`.
 
 ---
 
 ## Core Architecture & Non-Negotiable Rules
 
-1. **Parent-First Audit Gate**: Every structural, factual, SEO, and anti-hyperbole audit MUST pass 100% (`exit 0`) on the **Parent Product JSON** *before* compiling HTML or expanding variants into CSV rows.
-2. **Never Hand-Write HTML**: Always author the structured Parent Product JSON from `reference/schemas/` and let `scripts/build_product_pack.py` or `scripts/compile_woocommerce_csv.py` compile `long-<slug>.html` and `short-<slug>.html`.
-3. **No Standalone Specs HTML**: Technical specifications are embedded directly inside `long_description` (`long-<slug>.html`) immediately above `cta`. Never generate a separate `specs-*.html` file.
-4. **Zero Blind Cartesian Variants (`paired_variants`)**: Never cross-multiply all colors × all RAM × all storage blindly. Always declare exact valid manufacturer pairings in root `paired_variants[]`.
-5. **Anti-Hallucination Verification**: Never invent SKUs, weights, dimensions, battery capacities, or color lists from memory. Verify technical specs against official manufacturer pages and reputable specs databases in real time.
-6. **Three Neutral Customer-Facing Source Links**: Outbound links inside customer-facing JSON/HTML must contain **zero** links to review/competitor websites (no `gsmarena.com`, `kimovil.com`, `versus.com`, `frandroid.com`, `lesnumeriques.com`). Include only:
+1. **Upfront EN / FR Language Detection**: Before drafting any product JSON, automatically detect the user's language (`en` or `fr`) from their request (or use the language they explicitly ask for). Write **all** editorial copy, H1/H2 headings, specs table labels, SEO metadata, and WooCommerce attributes in that language, and record `"language": "en"` or `"language": "fr"` inside `generation_metadata`.
+2. **Parent-First Audit Gate**: Every structural, factual, SEO, word-count, and anti-hyperbole audit MUST pass 100% (`exit 0`) on the **Parent Product JSON** *before* compiling HTML or expanding variants into CSV rows.
+3. **Never Hand-Write HTML**: Always author the structured Parent Product JSON from `reference/schemas/` and let `scripts/run_pipeline.py` (or `build_product_pack.py` / `compile_woocommerce_csv.py`) compile `long-<slug>.html` and `short-<slug>.html`.
+4. **No Standalone Specs HTML**: Technical specifications are embedded directly inside `long_description` (`long-<slug>.html`). Never generate a separate `specs-*.html` file.
+5. **Zero Blind Cartesian Variants (`paired_variants`)**: Never cross-multiply all colors × all RAM × all storage blindly. Always declare exact valid manufacturer pairings in root `paired_variants[]`.
+6. **Anti-Hallucination Verification**: Never invent SKUs, weights, dimensions, battery capacities, or color lists from memory. Verify technical specs against official manufacturer pages and reputable specs databases in real time.
+7. **Three Neutral Customer-Facing Source Links**: Outbound links inside customer-facing JSON/HTML must contain **zero** links to review/competitor websites (no `gsmarena.com`, `kimovil.com`, `versus.com`, `frandroid.com`, `lesnumeriques.com`). Include only:
    - Source 1: `[Brand] Official Store` (official product page URL)
-   - Source 2: `Generic Web Search` (`https://www.google.com/search?q=[Brand]+[Model]`)
-   - Source 3: `Technical Specifications Search` (`https://www.google.com/search?q=[Brand]+[Model]+specifications`)
-7. **Unit-by-Unit Copywriting**: Never use scripts to procedurally generate marketing paragraphs. Author each model's copy individually for natural, factual prose.
+   - Source 2: `Generic Web Search` / `Recherche Générique` (`https://www.google.com/search?q=[Brand]+[Model]`)
+   - Source 3: `Technical Specifications Search` / `Recherche Spécialisée IA` (`https://www.google.com/search?q=[Brand]+[Model]+specifications`)
+8. **Unit-by-Unit Copywriting**: Never use scripts to procedurally generate marketing paragraphs. Author each model's copy individually for natural, factual prose.
 
 ---
 
 ## Configurable Store Parameters (Defaults)
 
-Extract these from the user prompt if provided; otherwise apply the neutral defaults without stopping to ask unless critical pricing/store details are explicitly required by the user:
+Extract these from the user prompt if provided; otherwise apply the neutral defaults without unnecessary back-and-forth:
 
 | Parameter | Description | Neutral Default |
 | :--- | :--- | :--- |
+| `language` | Output language (`en` or `fr`) — **auto-detected from user prompt before drafting** | Detected from user (`en` fallback) |
 | `store_name` | Storefront brand name for SEO titles & tags | `Official Store` |
-| `store_url` | Secondary CTA destination URL (e.g., store locator / catalog page) | `https://example.com/store` |
-| `cta_label` | Secondary CTA button label | `Visit Official Store` (FR: `Nos Boutiques Officielles`) |
+| `store_url` | Secondary CTA destination URL (used only when CTA is enabled) | `https://example.com/store` |
+| `cta_label` | Secondary CTA button label (used only when CTA is enabled) | `Visit Official Store` (FR: `Voir la Boutique Officielle`) |
 | `city` | Optional target city/region for local-intent meta title & tags | *(omit if global)* |
 | `currency` | Price currency code (`USD`, `EUR`, etc.) | `USD` |
-| `language` | Output language for product copy & HTML labels (`en` or `fr`) | Match user request (`en` default) |
 | `editorial_preset` | Editorial word-count profile (`compact`, `standard`, `longform`, or `custom`) | `standard` (auto-adapt to user target) |
 | `theme` | Visual template layout (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`) | Saved default in `reference/theme_config.json` (`editorial-slate`) |
 | `accent_color` | Custom brand accent hex color (`#RRGGBB`, auto WCAG contrast) | Theme default (or saved in `reference/theme_config.json`) |
@@ -47,23 +50,18 @@ Extract these from the user prompt if provided; otherwise apply the neutral defa
 
 ---
 
-## Step 0 — Theme, Brand Color & CTA Selection (One-Time Interactive Onboarding)
+## Step 0 — Language Detection & Theme Onboarding
 
-Before generating HTML, resolve the visual template using this **4-priority non-blocking policy**:
-
-1. **Explicit Request**: If the user already specified a theme, accent color, or CTA preference in their prompt, pass `--theme`, `--accent-color`, and/or `--with-cta` directly.
-2. **Saved Persistent Default**: Inspect `reference/theme_config.json` (or run `python <SKILL_DIR>/scripts/theme_registry.py --show`). If `"confirmed_by_user": true`, apply the saved default silently without asking again.
-3. **First-Time Interactive Onboarding**: If `"confirmed_by_user": false` AND the session is interactive (the user did not request an unattended/default-only run), share the bundled **offline interactive previewer** `<SKILL_DIR>/reference/html/theme-preview.html` and ask the user **one concise question**:
-   - Which layout theme they prefer (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`),
-   - Optional brand accent hex color (`#RRGGBB` — tested live in the previewer with automatic WCAG contrast),
-   - Whether bottom CTA buttons should stay `OFF` (default) or `ON`.
-   Once they reply, persist their choice as the new permanent default so future runs use it automatically:
-   ```bash
-   python <SKILL_DIR>/scripts/theme_registry.py --set-default "<theme>" --accent-color "<#RRGGBB>"
-   # Append --with-cta if the user opted into CTA buttons
-   ```
-4. **Autonomous / Non-Interactive Fallback**: If the user asks for an immediate default/batch run without questions, proceed directly with `reference/theme_config.json` (`editorial-slate`, CTA `OFF`).
-| `store_export_csv` | Optional existing WooCommerce products export CSV for Store ID linking | *(skip if not provided)* |
+1. **Detect Language First (`en` or `fr`)**: Identify whether the user wrote in English or French (or specified a target storefront language) and lock `generation_metadata.language` to `"en"` or `"fr"`.
+2. **Resolve Visual Theme, Brand Color & CTA (4-Priority Non-Blocking Policy)**:
+   - **Priority 1 (Explicit Request)**: If the user specified a theme, `#RRGGBB` accent color, or CTA preference in their prompt, pass `--theme`, `--accent-color`, and/or `--with-cta` directly.
+   - **Priority 2 (Saved Persistent Default)**: Inspect `reference/theme_config.json` (or run `python <SKILL_DIR>/scripts/theme_registry.py --show`). If `"confirmed_by_user": true`, apply the saved default silently without asking again.
+   - **Priority 3 (First-Time Interactive Onboarding)**: If `"confirmed_by_user": false` AND the session is interactive (the user did not request an unattended/default-only run), share `<SKILL_DIR>/reference/html/theme-preview.html` (100% offline studio) and ask **one concise question**: preferred theme (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`), optional `#RRGGBB` brand accent color, and CTA `OFF` (default) or `ON`. Then persist their choice as the new permanent default:
+     ```bash
+     python <SKILL_DIR>/scripts/theme_registry.py --set-default "<theme>" --accent-color "<#RRGGBB>"
+     # Append --with-cta if the user opted into CTA buttons
+     ```
+   - **Priority 4 (Autonomous / Non-Interactive Fallback)**: If the user asks for an immediate batch/default run without questions, proceed directly with `reference/theme_config.json` (`editorial-slate`, CTA `OFF`).
 
 ---
 
@@ -73,7 +71,7 @@ Before generating HTML, resolve the visual template using this **4-priority non-
    - Confirm exact commercial name, **Global / International primary SKU** (avoid carrier-locked US or China-only SKUs unless requested), dimensions, numeric weight (`g` or `kg`), processor/chipset, display, camera/capacity, battery/energy class, and official **Standard** vs **Exclusive** colors.
    - Only **Standard** colors belong in sellable WooCommerce attributes and `paired_variants`.
    - Identify exact manufacturer RAM/Storage/Color pairings and record them in `paired_variants[]`.
-2. **Select the Matching Neutral Schema** from `reference/schemas/`:
+2. **Select the Matching Neutral Schema** from `reference/schemas/` (and consult `reference/example-product.json` if needed):
 
 | Product Category | Schema File (`reference/schemas/`) | `template_group` |
 | :--- | :--- | :--- |
@@ -87,13 +85,13 @@ Before generating HTML, resolve the visual template using this **4-priority non-
 | Wearable (Smartwatch, Fitness Band) | `Template_Pack_wearable.json` | `TECH` |
 | Home Appliance / HVAC / Cooling | `Template_Pack_appliance.json` | `APPLIANCE` |
 
-3. **Save the Parent Product JSON** in your working directory (e.g., `product-data/<brand>/<slug>.json`) with `"template_version": "4.0"` and `"schema_version": "4.0"`.
+3. **Save the Parent Product JSON** in your working directory (e.g., `product-data/<brand>/<slug>.json`) with `"template_version": "4.3"` and `"schema_version": "4.3"`.
 
 ---
 
-## Step 2 — 3-Persona Copywriting & V4 Structure (Parent JSON)
+## Step 2 — 3-Persona Copywriting & Adaptive Editorial Formula (Parent JSON)
 
-Apply the three personas sequentially when populating the Parent Product JSON:
+Apply the three personas sequentially in the detected language (`en` or `fr`):
 
 ### Persona 1 — Factual Dynamic Copywriter
 - **Zero Hyperboles**: Never use exaggerated promotional adjectives (`revolutionary`, `unmatched`, `breathtaking`, `ultimate`, `flawless`, `incredible`, `game-changer`, `spectacular`, `extraordinary`, `magical`, `stunning`, or French equivalents `ultime`, `révolutionnaire`, `inégalé`, `exceptionnel`, `époustouflant`, `parfait`, `magique`).
@@ -105,14 +103,14 @@ Apply the three personas sequentially when populating the Parent Product JSON:
 
 ### Persona 2 — AIOSEO TruSEO Expert & Adaptive Editorial Formula Policy
 
-Because every storefront and product tier has different content depth requirements, **never force a rigid word count when the user asks for shorter or longer copy**. Instead, keep the **AIOSEO readability ratios invariant** while adapting the structural formula to the desired editorial word count (measured strictly on `intro_paragraph` + `sections[].paragraphs`, excluding the specifications table):
+Keep the **AIOSEO readability ratios invariant** while adapting the structural formula to the desired editorial word count (measured strictly on `intro_paragraph` + `sections[].paragraphs`, excluding the specs table):
 
 - **Invariant Ratios**:
   - **Sentence Length**: **0% of sentences over 20 words** (aim for **12–18 words** per sentence, ~14 words average).
-  - **Transition Word Rate**: strictly **> 30% and < 50%** (sweet spot **35%–40%**, derived dynamically as `target_transitions = round(0.365 * target_sentences)`).
+  - **Transition Word Rate**: strictly **> 30% and < 50%** (sweet spot **35%–40%**, derived as `target_transitions = round(0.365 * target_sentences)`).
   - **Paragraph Density**: **60–95 words** per paragraph (4–6 sentences); `intro_paragraph` **60–100 words** (4–6 sentences). Never start 3 consecutive sentences with the same word.
 
-- **Pre-Calibrated Presets & Dynamic Custom Formula**:
+- **Pre-Calibrated Presets & Custom Formula**:
 
 | Preset | Editorial Words (excl. specs table) | H2 Layout | Indicative Formula (`T/N`) | Recommended Use |
 | :--- | :---: | :---: | :---: | :--- |
@@ -122,21 +120,21 @@ Because every storefront and product tier has different content depth requiremen
 | **`custom`** | User-specified `[min..max]` | `2–6 H2 × 1–3 §` | `N = round(W_mid / 14)`, `T = round(0.365 * N)` | Any explicit merchant word-count brief |
 
 - **Mandatory Formula Declaration & Live Adjustment**:
-  1. Record the chosen formula in `generation_metadata.editorial_formula` (`preset`, `target_words_min`, `target_words_max`, `target_sentences`, `target_transitions`, `sections_count`, `paragraphs_per_section`, `rationale`). All QA scripts (`audit_json_structure.py`, `audit_aioseo_sentences.py`, `validate_html_template.py --data`) **automatically inherit** these exact bounds from the JSON.
-  2. Always state the applied formula clearly in your final delivery report (e.g., `Formula: standard | 450–650 editorial words | 3 H2 × 2 § | 15/41 transitions (36.6%)`).
-  3. If the user asks to shorten or expand copy mid-workflow, update `generation_metadata.editorial_formula` and the editorial sections accordingly, then re-run the QA gate.
+  1. Record the chosen formula in `generation_metadata.editorial_formula` (`preset`, `target_words_min`, `target_words_max`, `target_sentences`, `target_transitions`, `sections_count`, `paragraphs_per_section`, `rationale`). All QA scripts automatically inherit these exact bounds.
+  2. Always report the applied formula in your final delivery summary (e.g., `Formula: standard | 450–650 editorial words | 3 H2 × 2 § | 15/41 transitions (36.6%)`).
+  3. If the user asks to shorten or expand copy mid-workflow, update `generation_metadata.editorial_formula` and re-run `scripts/run_pipeline.py`.
 
 - **Standard B Titles (No Generic "Technical Sheet / Specifications" Titles)**:
-  - `short_description.seo.meta_title` (50–60 chars): `Buy [Brand] [Model] ([RAM]/[ROM]) | [Store]` (add `in [City]` if localized).
+  - `short_description.seo.meta_title` (50–60 chars): `Buy [Brand] [Model] ([RAM]/[ROM]) | [Store]` (FR: `Acheter [Marque] [Modèle] ([RAM]/[ROM]) | [Boutique]`).
   - `long_description.seo.meta_title` (50–60 chars): `[Brand] [Model] [ROM]: [Top Spec 1] & [Top Spec 2] | [Store]`.
   - `long_description.h1`: `[Brand] [Model]: [Top Spec 1], [Top Spec 2] and [Top Spec 3]`.
 - **Enriched WooCommerce Tags (`woocommerce_csv.Tags`)**: Provide **10 to 14** deduplicated comma-separated tags covering Brand, Model, Series, Category/OS, Network, Display, Camera/Capacity, Battery/Energy, Chipset/Motor, Key Feature, plus optional City and Store Name.
 
 ### Persona 3 — V4 Structural Integrator
-- Place `full_specs` (or `full_specs_table` for appliances) **inside `long_description`**, strictly **before `cta`**.
+- Place `full_specs` (or `full_specs_table` for appliances) **inside `long_description`**, strictly **before** any optional `cta`.
 - Include exactly **4 items** in `long_description.experience_box.items` (`feature` + `benefice`/`benefit`) and **3–4 items** in `short_description.features`.
 - Populate `long_description.full_specs.footer.disclaimer` with the standard informational specifications disclaimer and 3 neutral source links.
-- **CTA buttons are OFF by default** in compiled HTML. Only pass `--with-cta` (or set `generation_metadata.include_cta: true` + `long_description.cta`) when the user explicitly requests bottom CTA buttons.
+- **CTA buttons are OFF by default** in compiled HTML. Only pass `--with-cta` (or enable via `theme_registry.py --set-default ... --with-cta`) when explicitly requested.
 - Follow the official WooCommerce attribute order in `woocommerce_csv`:
   1. `Attribute 1 name`: `Color` (or `Couleur`)
   2. `Attribute 2 name`: `Storage` (or `Stockage`) *(optional for audio/wearable/appliance)*
@@ -147,99 +145,45 @@ Because every storefront and product tier has different content depth requiremen
 
 ---
 
-## Step 3 — Blocking Parent-First QA Gate
+## Step 3 — Single-Command End-to-End QA, HTML & WooCommerce CSV Pipeline
 
-Run **all four** validation scripts on the Parent JSON before any HTML or CSV compilation. Every command MUST return **exit code 0**:
-
-```bash
-# 1. Structural JSON V4 & paired_variants audit
-python <SKILL_DIR>/scripts/audit_json_structure.py --files "<path/to/parent.json>"
-
-# 2. Factual specifications, weight bounds & anti-hallucination source validation
-python <SKILL_DIR>/scripts/validate_product_data.py --input "<path/to/parent.json>"
-
-# 3. AIOSEO readability (0% > 20 words, 31-49% transitions, 0 hyperboles, H1 Standard B)
-python <SKILL_DIR>/scripts/audit_aioseo_sentences.py "<path/to/parent.json>" --lang auto --max-long-pct 0
-# (For a full folder batch: python <SKILL_DIR>/scripts/audit_batch_aioseo.py --dir "<product-data-dir>")
-
-# 4. Standalone hyperbole scan across all editorial fields
-python <SKILL_DIR>/scripts/copywriting_remediation.py detect --products-dir "<path/to/parent.json>" --fail-on-detect
-```
-
-If **any** check fails:
-- Fix the flagged field directly in the Parent Product JSON (you may optionally run `copywriting_remediation.py rewrite --products-dir "<dir>"` for quick hyperbole cleanup, then refine manually for fluency).
-- Re-run the failed gate(s) until **all 4 pass with exit code 0**.
-
----
-
-## Step 4 — HTML Compilation (LONG + SHORT) & HTML QA
-
-Compile `short-<slug>.html` and `long-<slug>.html` (with the responsive technical specifications table embedded inside `long-<slug>.html`):
+Run the unified orchestrator `scripts/run_pipeline.py` on a single Parent JSON or an entire catalog folder. It automatically runs all **4 blocking Parent-First JSON QA gates**, compiles the themed **LONG + SHORT HTML** and consolidated **Parent-Child WooCommerce CSV** (`Type=variable` + `Type=variation`, 0 duplicate SKUs), and validates every generated HTML file against its Parent JSON's `editorial_formula`:
 
 ```bash
-python <SKILL_DIR>/scripts/build_product_pack.py \
-  --data "<path/to/parent.json>" \
-  --outdir "<output-dir>/<slug>" \
-  --modele "<slug>" \
-  --store-name "<Store Name>"
-# Automatically uses saved default theme, accent color, and CTA setting from reference/theme_config.json.
-# Optional per-run overrides: --theme editorial-slate|nordic-emerald|obsidian-amber|classic-orange --accent-color "#6D28D9" --with-cta --store-url "<https://example.com/store>" --cta-label "<Visit Official Store>"
-
-python <SKILL_DIR>/scripts/validate_html_template.py \
-  --product-path "<output-dir>/<slug>" \
-  --data "<path/to/parent.json>"
-# Optional: append --with-cta if CTA buttons were enabled
-```
-
-Passing `--data "<path/to/parent.json>"` automatically inherits the exact `editorial_formula` word count and H2 section bounds declared in the Parent JSON (you can also pass `--preset compact|standard|longform` or explicit `--min-words`/`--max-words`). Verify that `validate_html_template.py` prints `[PASS]` (exit code 0) and that **only** `short-<slug>.html` and `long-<slug>.html` exist (never `specs-<slug>.html`).
-
----
-
-## Step 5 — WooCommerce Parent-Child CSV Export & Taxonomy Verification
-
-Compile one JSON or an entire catalog folder into HTML packs + a consolidated WooCommerce CSV (`Type=variable` Parent row + `N` `Type=variation` Child rows derived strictly from `paired_variants[]`, with 100% unique SKUs and weights normalized to `kg`):
-
-```bash
-python <SKILL_DIR>/scripts/compile_woocommerce_csv.py \
+python <SKILL_DIR>/scripts/run_pipeline.py \
   --input "<product-data-dir-or-file>" \
-  --outdir "<output-dir>" \
+  --outdir "<output-dir>/compiled" \
   --output-csv "<output-dir>/woocommerce-import.csv" \
-  --store-name "<Store Name>" \
-  --store-url "<https://example.com/store>" \
-  --cta-label "<Visit Official Store>"
+  --lang auto \
+  --store-name "<Store Name>"
 ```
 
-- If the user provides an existing store taxonomy file (`Categories.csv`), pass `--taxonomy-csv "<path/to/categories.csv>"` to verify every category hierarchy (`Parent > Child`) matches existing WooCommerce categories and prevent duplicate category creation.
+Useful optional flags:
+- `--theme editorial-slate|nordic-emerald|obsidian-amber|classic-orange` — per-run theme override (defaults to `reference/theme_config.json`).
+- `--accent-color "#RRGGBB"` — custom brand hex accent with automatic WCAG contrast.
+- `--with-cta --store-url "https://example.com/store" --cta-label "Visit Official Store"` — enable optional bottom CTA buttons.
+- `--taxonomy-csv "<path/to/categories.csv>"` — verify every `Categories` path (`Parent > Child`) against existing WooCommerce categories to prevent duplicate category creation.
+- `--strict-data` — treat factual validator warnings as fatal errors.
 
----
+If any gate fails (`exit 1`), fix the reported field directly in the Parent Product JSON (you may optionally use `scripts/copywriting_remediation.py rewrite --products-dir "<dir>"` for quick hyperbole cleanup, then polish manually) and re-run `scripts/run_pipeline.py` until `[ALL 6 GATES PASSED]` (`exit 0`).
 
-## Step 6 — Existing Store ID Reconciliation (Optional Post-Build)
-
-When updating an **existing** WooCommerce catalog, link existing product/variation IDs before importing (with WooCommerce's *"Update existing products"* option enabled) so existing SKUs are overwritten cleanly and truly new items retain an empty `ID`:
-
-```bash
-python <SKILL_DIR>/scripts/link_store_ids.py \
-  --store-export "<path/to/wc-store-export.csv>" \
-  --master-csv "<output-dir>/woocommerce-import.csv" \
-  --output "<output-dir>/woocommerce-import-linked.csv"
-```
-
-Verify that output reports `[PASS] 100% UNIQUE (0 duplicates)` (exit code 0).
+*(Individual scripts remain directly callable whenever you want to re-run a single gate during iterative fixes: `audit_json_structure.py`, `validate_product_data.py`, `audit_aioseo_sentences.py`, `audit_batch_aioseo.py`, `copywriting_remediation.py`, `build_product_pack.py`, `compile_woocommerce_csv.py`, `validate_html_template.py`.)*
 
 ---
 
 ## Bundled Files Reference
 
+- `scripts/run_pipeline.py` — Unified 6-stage orchestrator (4 JSON QA gates → HTML + WooCommerce CSV → HTML QA).
 - `scripts/theme_registry.py` — 4 built-in themes, `#RRGGBB` custom brand color + WCAG contrast helper, and persistent `reference/theme_config.json` CLI.
-- `scripts/audit_json_structure.py` — V4 JSON structural & `paired_variants` gate.
-- `scripts/validate_product_data.py` — Category required specs, weight bounds, and source URL validator.
-- `scripts/audit_aioseo_sentences.py` — Unitary EN/FR AIOSEO readability, transition rate, word count, hyperbole & H1 auditor.
+- `scripts/audit_json_structure.py` — V4 JSON structural, `editorial_formula`, and `paired_variants` gate.
+- `scripts/validate_product_data.py` — Category required specs, weight bounds, and anti-hallucination source URL validator.
+- `scripts/audit_aioseo_sentences.py` — Unitary EN/FR AIOSEO readability, transition rate, editorial word count, hyperbole & H1 auditor.
 - `scripts/audit_batch_aioseo.py` — Directory batch runner for `audit_aioseo_sentences.py`.
 - `scripts/copywriting_remediation.py` — EN/FR hyperbole detector & neutral rewriter.
 - `scripts/build_product_pack.py` — Compiles validated Parent JSON into themed `short-*.html` + `long-*.html` (embedded specs, opt-in CTA).
-- `scripts/validate_html_template.py` — Theme-agnostic strict validator for compiled LONG + SHORT HTML.
 - `scripts/compile_woocommerce_csv.py` — End-to-end themed HTML + Parent-Child WooCommerce CSV compiler + taxonomy verifier.
-- `scripts/link_store_ids.py` — 4-level deterministic Store ID matcher (EN `SKU`/`Name` & FR `UGS`/`Nom` exports).
+- `scripts/validate_html_template.py` — Theme-agnostic strict validator for compiled LONG + SHORT HTML.
+- `reference/example-product.json` — Complete, 100% QA-passing Parent Product JSON reference example.
 - `reference/theme_config.json` — Persistent default theme, brand accent hex color, and CTA opt-in state.
 - `reference/schemas/` — 9 neutral V4 product pack JSON templates (with `editorial_formula`) + `category_specs_map.json`.
 - `reference/html/` — Offline interactive `theme-preview.html`, neutral HTML templates (`TEMPLATE_LONG.html`, `TEMPLATE_SHORT.html`, `TEMPLATE_APPLIANCE_LONG.html`, `TEMPLATE_APPLIANCE_SHORT.html`), and `Template-woocommerce-import.csv`.
@@ -249,12 +193,7 @@ Verify that output reports `[PASS] 100% UNIQUE (0 duplicates)` (exit code 0).
 ## Completion Checklist
 
 A run is complete only when **all** items below succeed with exit code `0`:
+- [ ] Language (`en` or `fr`) detected from the user before drafting and recorded in `generation_metadata.language`.
 - [ ] Parent Product JSON saved with verified specs, `paired_variants`, `generation_metadata.editorial_formula`, and 3 neutral sources.
-- [ ] `audit_json_structure.py` → `[PASS]`
-- [ ] `validate_product_data.py` → `[PASS]`
-- [ ] `audit_aioseo_sentences.py` → `VERDICT: PASS` (0% > 20 words, 31–49% transitions, editorial words inside declared formula bounds, 0 hyperboles, valid H1).
-- [ ] `copywriting_remediation.py detect --fail-on-detect` → `0 flagged`.
-- [ ] `build_product_pack.py` + `validate_html_template.py --data <parent.json>` → `[PASS]` (`long-*.html` + `short-*.html` only, exact editorial word match).
-- [ ] `compile_woocommerce_csv.py` → `[PASS]` (Parent-Child rows, 0 duplicate SKUs).
-- [ ] *(If updating an existing store)* `link_store_ids.py` → `[PASS] 100% UNIQUE (0 duplicates)`.
-- [ ] Final delivery summary explicitly states the applied editorial formula (`preset`, target word range, H2 layout, and measured `T/N` ratio).
+- [ ] `scripts/run_pipeline.py` returns `[ALL 6 GATES PASSED]` (`exit 0`): all 4 JSON QA gates passed, themed `long-*.html` + `short-*.html` compiled and validated (no standalone `specs-*.html`), and Parent-Child WooCommerce CSV built with 0 duplicate SKUs.
+- [ ] Final delivery summary explicitly reports the applied language, theme/accent color, CTA mode, and editorial formula (`preset`, target word range, H2 layout, and measured `T/N` ratio).

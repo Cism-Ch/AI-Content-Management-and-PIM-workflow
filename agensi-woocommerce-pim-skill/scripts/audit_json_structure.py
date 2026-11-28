@@ -112,8 +112,8 @@ def audit_file(
     version = str(data.get("template_version") or data.get("schema_version") or "").strip()
     if not version:
         issues.append("Missing schema version ('template_version' or 'schema_version').")
-    elif version not in ("4.1", "4.0", "3.4"):
-        issues.append(f"Unsupported version '{version}' (expected '4.1', '4.0', or '3.4').")
+    elif version not in ("4.3", "4.2", "4.1", "4.0", "3.4"):
+        issues.append(f"Unsupported version '{version}' (expected '4.3', '4.2', '4.1', '4.0', or '3.4').")
 
     # 2b. Optional adaptive editorial_formula validation
     expected_sections: int | None = None
