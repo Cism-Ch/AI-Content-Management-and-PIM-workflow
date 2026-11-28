@@ -7,11 +7,11 @@ description: "Workflow agentique de génération de fiches produits JSON vérifi
 Ce workflow génère des **fichiers JSON de référence** contenant des données produits vérifiées et structurées. Il sert de **source de vérité** pour la vérification manuelle ou automatique des fiches produits.
 
 > [!CAUTION]
-> **DIRECTIVE IMPÉRATIVE** : Ce workflow est soumis à [`VERIFICATION_IMPERATIVE.md`](../../.agents/directives/VERIFICATION_IMPERATIVE.md). L'agent ne doit JAMAIS remplir un champ technique (SKU, specs, prix) depuis sa mémoire interne. Toute donnée technique DOIT provenir d'une **recherche web vérifiée en temps réel** vers les sites officiels des constructeurs. La base de connaissance IA est systématiquement obsolète pour les données produits.
+> **DIRECTIVE IMPÉRATIVE** : Ce workflow est soumis à [`VERIFICATION_IMPERATIVE.md`](../directives/VERIFICATION_IMPERATIVE.md). L'agent ne doit JAMAIS remplir un champ technique (SKU, specs, prix) depuis sa mémoire interne. Toute donnée technique DOIT provenir d'une **recherche web vérifiée en temps réel** vers les sites officiels des constructeurs. La base de connaissance IA est systématiquement obsolète pour les données produits.
 
 > **⚠️ RÈGLE D'OR** : Ce workflow ne génère ni HTML, ni CSV. Il produit des fichiers JSON de données produits pures, stockés dans `product-data/`.
 
-> **🔗 INDÉPENDANT** : Ce workflow est autonome et ne s'enchaîne PAS automatiquement avec les workflows `production-industrielle-v3` ou `produce-appliance`. Il peut être utilisé comme source de vérification.
+> **🔗 UTILISATION** : Ce workflow peut être exécuté de manière autonome ou appelé comme Étape 1 par [`/master-orchestrator`](master-orchestrator.md) avant la rédaction (`/production-industrielle-v3` ou `/produce-appliance`).
 
 ---
 
@@ -208,7 +208,7 @@ product-data/
 | **Template Appliance** | [Template_ProductData_appliance.json](../../Templates/Template_ProductData_appliance.json) |
 | **Category Map** | [category_specs_map.json](../../scripts/tools/product_data/category_specs_map.json) |
 | **Validation Script** | [validate_product_data.py](../../scripts/tools/product_data/validate_product_data.py) |
-| **Orchestrateur** | [orchestrateur.md](master-orchestrator.md) |
+| **Orchestrateur** | [master-orchestrator.md](master-orchestrator.md) |
 
 ---
 

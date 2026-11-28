@@ -7,16 +7,13 @@ description: "Industrial production of an appliance product pack (LONG + SHORT) 
 
 Ce workflow automatise la création de fiches produits standardisées et certifiées pour l'électroménager, le froid et la climatisation via la commande `/produce-appliance [Product Name]`.
 
-> [!NOTE]
-> Pour une explication détaillée de la nature industrielle et des objectifs de ce workflow, consultez la [Documentation complète](../../Docs/WORKFLOW_PRODUCE_APPLIANCE.md).
-
 ---
 
 ## 🎯 Étapes Opérationnelles V3.4
 
 ### 1. Analyse & Initialisation
-* Initialiser les instructions du skill [appliance-factory](../../skills/appliance-factory/SKILL.md) situé dans `.agents/skills/appliance-factory/SKILL.md`.
-* Vérifier le [Guide de Taxonomie](../../Docs/WORDPRESS_TAXONOMY_GUIDE.md) pour assurer le classement exact dans l'une des 127 catégories hiérarchiques officielles.
+* Initialiser les instructions du skill [appliance-factory](../skills/appliance-factory/SKILL.md) situé dans `.agents/skills/appliance-factory/SKILL.md`.
+* Vérifier la taxonomie dans [Categories_produits_du_store.csv](../../Categories_produits_du_store.csv) pour assurer le classement exact dans les catégories hiérarchiques officielles.
 
 > [!CAUTION]
 > **DIRECTIVE IMPÉRATIVE** : Ce workflow est soumis à [`VERIFICATION_IMPERATIVE.md`](../directives/VERIFICATION_IMPERATIVE.md). L'agent ne doit JAMAIS remplir un champ technique (SKU, dimensions, consommation, puissance) depuis sa mémoire interne. Toute donnée DOIT provenir d'une **recherche web vérifiée en temps réel**.
@@ -40,7 +37,7 @@ Appliquer rigoureusement la chaîne cognitive des 3 Personas :
    * **Word Count** : 450 à 650 mots de texte visible.
    * **Tags WooCommerce** : 10 à 14 tags précis et géolocalisés.
 3. **Persona 3 (Intégrateur Technique)** :
-   * Injection des gabarits [TEMPLATE_APPLIANCE_LONG.html](../../../Templates/TEMPLATE_APPLIANCE_LONG.html) et [TEMPLATE_APPLIANCE_SHORT.html](../../../Templates/TEMPLATE_APPLIANCE_SHORT.html).
+   * Injection des gabarits [TEMPLATE_APPLIANCE_LONG.html](../../Template-Appliance/TEMPLATE_APPLIANCE_LONG.html) et [TEMPLATE_APPLIANCE_SHORT.html](../../Template-Appliance/TEMPLATE_APPLIANCE_SHORT.html).
    * Tableau technique `full_specs` complet avec classes énergétiques (A+, A++), dimensions (HxLxP en mm), gaz réfrigérant (R32, R410A, R600a), volume net en litres.
    * Règle des 3 liens sources neutres.
 
@@ -52,5 +49,5 @@ Appliquer rigoureusement la chaîne cognitive des 3 Personas :
 * En cas d'erreur ou d'échec AIOSEO, corriger immédiatement sur le fichier parent avant toute compilation.
 
 ### 5. Compilation & Build
-* Générer les rendus HTML et exporter vers le CSV consolidé avec le prix FCFA calibré depuis [Pricing/](../../../Pricing/).
-* En cas de dysfonctionnement de script, escalader vers [`/script-specialist`](script-specialist.md).
+* Générer les rendus HTML et exporter vers le CSV consolidé avec le prix FCFA calibré depuis [Pricing/](../../Pricing/).
+* En cas de dysfonctionnement de script, diagnostiquer d'abord le JSON d'entrée, signaler le bug, appliquer une correction minimale puis retester avant de reprendre.

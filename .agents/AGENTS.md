@@ -34,9 +34,7 @@ La production industrielle repose sur un écosystème de **5 Agents Spécialisé
 | **`/production-industrielle-v3`** | Master Router V3.4 — Point d'entrée de production industrielle (Tech & Appliance)   | [.agents/workflows/production-industrielle-v3.md](.agents/workflows/production-industrielle-v3.md) |
 | **`/generate-product-data`**      | Agent Investigateur — Extraction & validation des données techniques certifiées     | [.agents/workflows/generate-product-data.md](.agents/workflows/generate-product-data.md)           |
 | **`/audit-product-pack`**         | Agent QA Checker — Audit qualité strict des fiches JSON et exécution des tests      | [.agents/workflows/audit-product-pack.md](.agents/workflows/audit-product-pack.md)                 |
-| **`/script-specialist`**          | Technicien Spécialiste — Seul agent habilité à créer ou débugger les scripts Python | [.agents/workflows/script-specialist.md](.agents/workflows/script-specialist.md)                   |
 | **`/produce-appliance`**          | Maker Électroménager — Production industrielle de fiches produits Électroménager    | [.agents/workflows/produce-appliance.md](.agents/workflows/produce-appliance.md)                   |
-| **`/WORKFLOW_COMPLET`**           | Carte d'État-Major de l'usine agentique My-eStore                                   | [.agents/workflows/WORKFLOW_COMPLET.md](.agents/workflows/WORKFLOW_COMPLET.md)                     |
 
 ---
 

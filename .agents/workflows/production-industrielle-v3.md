@@ -69,13 +69,29 @@ Ce document est le **point d'entrée et de routage** de notre chaîne de product
 
 ---
 
-## 📁 Organisation des Fichiers
+## 📁 Organisation des Fichiers & Moules JSON
 
-### 1. Rôles et Workflow
-*   🚩 **Master Router** : [production-industrielle-v3.md](production-industrielle-v3.md)
-*   ✍️ **Règles Rédaction** : [copywriting_rules_v3.md](sub_workflows/copywriting_rules_v3.md)
-*   ⚙️ **Règles Compilation** : [build_remediation_rules_v3.md](sub_workflows/build_remediation_rules_v3.md)
+### 1. Choix du Moule JSON par Typologie (`Templates/`)
+Avant d'engager la rédaction unitaire sur le modèle parent, sélectionner le gabarit normé dans [Templates/](../../Templates/) :
 
-### 2. Dossiers de Production
-*   **Fiches Techniques Parents (Source de Vérité)** : [product-data/](../../../product-data/)
-*   **Dossiers Déclinaisons Variantes & HTML** : [products/](../../../products/) (regroupés par `[serie-all]/[variante]`)
+| Typologie de Produit | Fichier Gabarit JSON |
+| :--- | :--- |
+| **Smartphone / Tablette** | [Template_Pack_v3_smartphone.json](../../Templates/Template_Pack_v3_smartphone.json) |
+| **PC Portable (Laptop)** | [Template_Pack_v3_pc_portable.json](../../Templates/Template_Pack_v3_pc_portable.json) |
+| **PC Bureau / Mini PC / AIO** | [Template_Pack_v3_pc_bureau.json](../../Templates/Template_Pack_v3_pc_bureau.json) |
+| **Périphérique & Accessoire** | [Template_Pack_v3_peripherique.json](../../Templates/Template_Pack_v3_peripherique.json) |
+| **Stockage Amovible / SSD** | [Template_Pack_v3_stockage.json](../../Templates/Template_Pack_v3_stockage.json) |
+| **Imprimante & Scanner** | [Template_Pack_v3_imprimante.json](../../Templates/Template_Pack_v3_imprimante.json) |
+| **Audio (Écouteurs, Casques, Enceintes)** | [Template_Pack_v3_audio.json](../../Templates/Template_Pack_v3_audio.json) |
+| **Wearable (Montres & Bracelets)** | [Template_Pack_v3_wearable.json](../../Templates/Template_Pack_v3_wearable.json) |
+| **Électroménager & Froid** | [Template_Pack_v3_appliance.json](../../Templates/Template_Pack_v3_appliance.json) |
+
+### 2. Skills & Références Associés
+*   🚩 **Orchestrateur** : [master-orchestrator.md](master-orchestrator.md)
+*   🔍 **Règles AIOSEO** : [aioseo-verification/SKILL.md](../skills/aioseo-verification/SKILL.md)
+*   ✍️ **Remédiation Copywriting** : [copywriting-remediation/SKILL.md](../skills/copywriting-remediation/SKILL.md)
+*   ✅ **Validation Qualité** : [content-quality-validator/SKILL.md](../skills/content-quality-validator/SKILL.md)
+
+### 3. Dossiers de Production
+*   **Fiches Techniques Parents (Source de Vérité)** : [product-data/](../../product-data/)
+*   **Dossiers Déclinaisons Variantes & HTML** : [products/](../../products/) (regroupés par `[serie-all]/[variante]`)

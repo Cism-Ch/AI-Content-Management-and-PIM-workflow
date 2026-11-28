@@ -41,6 +41,10 @@ Ce workflow est le **point d'entrée unique** de l'usine de production de My-eSt
 - La duplication vers des sous-dossiers physiques par variante est **désactivée**.
 - L'Orchestrateur exécute la compilation HTML directement sur le modèle parent : `python scripts/build-product-pack-v3.py --data "products/[serie-all]/[slug]/pack-data-[slug].json" --outdir "products/[serie-all]/[slug]" --modele [slug] --serie [serie-all] --skip-validation`.
 
-### Étape 5 : Export CSV WooCommerce & Génération Parent-Enfant
+### Étape 5 : Export CSV WooCommerce, Génération Parent-Enfant & Réconciliation Store IDs
 - L'Orchestrateur lance le script de compilation finale qui génère le CSV consolidé `import-v2-[serie-all].csv` avec les relations **Parent-Enfant (Ligne `variable` Parent + N Lignes `variation` Enfants)**.
 - Validation de l'unicité de 100% des SKUs et de la présence du poids en kg dans `Attribute 4`.
+- **Réconciliation des Identifiants Store** (avant tout import en production pour préserver l'historique SEO et éviter les doublons) :
+  ```bash
+  python scripts/tools/data_processing/link_store_ids_v3.4.py --csv "products/import-v2-[marque].csv"
+  ```

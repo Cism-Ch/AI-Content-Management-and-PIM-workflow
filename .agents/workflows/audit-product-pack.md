@@ -44,12 +44,12 @@ Ce workflow définit le comportement de l'Agent QA. Son rôle est d'agir comme u
    python scripts/tools/product_data/validate_product_data.py --input "product-data/[marque]" --batch
 
    # 4. Détection des Hyperboles par Lot
-   python scripts/copywriting_remediation.py detect --products-dir "product-data/[marque]"
+   python scripts/tools/data_processing/copywriting_remediation.py detect --products-dir "product-data/[marque]"
    ```
 
 ### Étape 3 : Routage des Erreurs (Maker/Checker)
 - **Cas 1 (Erreur Éditoriale, AIOSEO ou Structure V3.4)** : Le QA génère un rapport **FAIL**, cite les phrases ou clés non conformes, et **renvoie le JSON parent au Maker** pour réécriture.
-- **Cas 2 (Plantage Script Python)** : Le QA invoque le Spécialiste : `/script-specialist [Nom_du_script]`.
+- **Cas 2 (Plantage Script Python)** : Vérifier d'abord que le JSON d'entrée est valide ; si le bug vient du script, le signaler à l'utilisateur, appliquer une correction chirurgicale, retester localement (Exit 0), puis reprendre l'audit.
 
 ### Étape 4 : Validation Finale & Autorisation de Duplication
 - Lorsque toutes les vérifications sont au vert (100% PASS), le QA émet un **PASS** et autorise la duplication du JSON Parent vers la chaîne de déclinaison des variantes.

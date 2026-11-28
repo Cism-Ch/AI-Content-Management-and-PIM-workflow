@@ -52,16 +52,12 @@ Orchestrés par `/master-orchestrator`, les workflows sont définis dans [.agent
 | **`/production-industrielle-v3`** | Master Router : rédaction des 3 Personas sur le JSON parent (Tech & Appliance) | [production-industrielle-v3.md](.agents/workflows/production-industrielle-v3.md) |
 | **`/generate-product-data`** | Agent Investigateur : extraction et validation des données techniques certifiées | [generate-product-data.md](.agents/workflows/generate-product-data.md) |
 | **`/audit-product-pack`** | Agent QA Checker : audit strict des JSON et exécution des scripts de validation | [audit-product-pack.md](.agents/workflows/audit-product-pack.md) |
-| **`/script-specialist`** | Technicien : seul agent habilité à créer ou débugger les scripts Python | [script-specialist.md](.agents/workflows/script-specialist.md) |
 | **`/produce-appliance`** | Maker Électroménager : production des fiches Gros/Petit Électroménager & Climatisation | [produce-appliance.md](.agents/workflows/produce-appliance.md) |
-| **`/WORKFLOW_COMPLET`** | Carte d'État-Major de l'usine agentique | [WORKFLOW_COMPLET.md](.agents/workflows/WORKFLOW_COMPLET.md) |
 
 Compléments :
 
-- **Sous-workflows** : [copywriting_rules_v3.md](.agents/workflows/sub_workflows/copywriting_rules_v3.md), [build_remediation_rules_v3.md](.agents/workflows/sub_workflows/build_remediation_rules_v3.md)
 - **Directive constitutionnelle** : [VERIFICATION_IMPERATIVE.md](.agents/directives/VERIFICATION_IMPERATIVE.md) (vérification obligatoire des données produits)
 - **Skills métier** ([.agents/skills/](.agents/skills/)) : `aioseo-verification`, `appliance-factory`, `content-quality-validator`, `copywriting-remediation`, `product-intelligence`
-- **Skills à usage restreint** : `autonomous-agents`, `content-creator`, `prompt-engineering`, `rag-engineer`
 
 ---
 
@@ -140,8 +136,8 @@ AI-Content-Management-workflow/
 │
 ├── .agents/
 │   ├── AGENTS.md
-│   ├── workflows/                     # 7 workflows + sub_workflows/
-│   ├── skills/                        # 9 skills
+│   ├── workflows/                     # 5 workflows actifs
+│   ├── skills/                        # 5 skills métier
 │   └── directives/                    # VERIFICATION_IMPERATIVE.md
 │
 ├── product-data/                      # PIM : JSON parents certifiés (source de vérité produit)
@@ -193,7 +189,7 @@ Le PIM V3.4 couvre :
 > **Catégories** : la taxonomie actuelle ([Categories_produits_du_store.csv](Categories_produits_du_store.csv)) est un **placeholder d'usage**. Elle peut être affinée, restructurée ou étendue à tout moment, selon l'évolution du catalogue.
 
 > [!TIP]
-> **Scripts** : les scripts de `scripts/` ne sont pas figés. Ils peuvent être **améliorés ou ajustés dynamiquement** selon les contraintes et besoins du moment, afin de ne jamais bloquer le workflow. En cas de blocage, appliquer la règle d'AGENTS.md : signaler le problème, corriger le script via `/script-specialist`, puis reprendre le travail.
+> **Scripts** : les scripts de `scripts/` ne sont pas figés. Ils peuvent être **améliorés ou ajustés dynamiquement** selon les contraintes et besoins du moment, afin de ne jamais bloquer le workflow. En cas de blocage, appliquer la règle d'AGENTS.md : signaler le problème, corriger le script de manière ciblée et le retester, puis reprendre le travail.
 
 ---
 
