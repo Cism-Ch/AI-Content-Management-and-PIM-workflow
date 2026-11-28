@@ -1,0 +1,12 @@
+{
+  "default_theme": "editorial-slate",
+  "default_accent_color": "",
+  "default_with_cta": false,
+  "confirmed_by_user": false,
+  "available_themes": [
+    "editorial-slate",
+    "nordic-emerald",
+    "obsidian-amber",
+    "classic-orange"
+  ]
+}

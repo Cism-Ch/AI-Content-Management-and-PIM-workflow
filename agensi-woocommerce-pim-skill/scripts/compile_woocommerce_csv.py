@@ -35,6 +35,7 @@ if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 import build_product_pack as bpp  # noqa: E402
+import theme_registry  # noqa: E402
 
 WOOCOMMERCE_HEADERS = [
     "ID", "Type", "SKU", "Name", "Published",
@@ -95,6 +96,9 @@ def compile_product_rows(
     cta_label: str,
     taxonomy_set: Set[str],
     taxonomy_warnings: List[str],
+    with_cta: bool | None = None,
+    theme: str | None = None,
+    accent_color: str | None = None,
 ) -> List[Dict[str, str]]:
     data = json.loads(json_path.read_text(encoding="utf-8"))
     group = bpp.detect_group(data)
@@ -105,7 +109,15 @@ def compile_product_rows(
     prod_out = outdir / slug
     prod_out.mkdir(parents=True, exist_ok=True)
     short_html = bpp.build_short_html(data, store_name=store_name)
-    long_html = bpp.build_long_html(data, store_name=store_name, store_url=store_url, cta_label=cta_label)
+    long_html = bpp.build_long_html(
+        data,
+        store_name=store_name,
+        store_url=store_url,
+        cta_label=cta_label,
+        with_cta=with_cta,
+        theme=theme,
+        accent_color=accent_color,
+    )
     (prod_out / f"short-{slug}.html").write_text(short_html, encoding="utf-8")
     (prod_out / f"long-{slug}.html").write_text(long_html, encoding="utf-8")
 
@@ -284,8 +296,13 @@ def main() -> None:
     parser.add_argument("--store-name", default="", help="Store name fallback for SEO metadata.")
     parser.add_argument("--store-url", default="", help="Override secondary CTA store URL.")
     parser.add_argument("--cta-label", default="", help="Override secondary CTA label.")
+    parser.add_argument("--theme", default=None, choices=list(theme_registry.AVAILABLE_THEMES), help="Visual template theme.")
+    parser.add_argument("--accent-color", default=None, help="Custom brand accent color in #RRGGBB hex format.")
+    parser.add_argument("--with-cta", action="store_true", help="Force-enable bottom CTA buttons in long HTML.")
+    parser.add_argument("--no-cta", action="store_true", help="Force-disable bottom CTA buttons in long HTML.")
     parser.add_argument("--taxonomy-csv", default="", help="Optional store categories CSV to verify taxonomy paths.")
     args = parser.parse_args()
+    cta_override = True if args.with_cta else (False if args.no_cta else None)
 
     inp = Path(args.input)
     if inp.is_file():
@@ -310,7 +327,16 @@ def main() -> None:
     for jf in json_files:
         all_rows.extend(
             compile_product_rows(
-                jf, outdir, args.store_name, args.store_url, args.cta_label, taxonomy_set, taxonomy_warnings
+                jf,
+                outdir,
+                args.store_name,
+                args.store_url,
+                args.cta_label,
+                taxonomy_set,
+                taxonomy_warnings,
+                with_cta=cta_override,
+                theme=args.theme,
+                accent_color=args.accent_color,
             )
         )
 

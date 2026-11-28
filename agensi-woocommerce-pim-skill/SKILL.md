@@ -1,7 +1,7 @@
 ---
 name: agensi-woocommerce-pim-skill
-description: "Autonomous end-to-end WooCommerce PIM & catalog production workflow (V4.1 Parent-First Audit Gate): verified product intelligence sourcing, adaptive editorial formula (compact/standard/longform/custom), 3-persona factual & AIOSEO-compliant copywriting, blocking Python QA gates, LONG + SHORT HTML compilation with embedded specifications, Parent-Child WooCommerce CSV export, taxonomy verification, and 4-level existing store ID reconciliation."
-version: "4.1.0"
+description: "Autonomous end-to-end WooCommerce PIM & catalog production workflow (V4.2 Parent-First Audit Gate): interactive offline theme & brand color studio (4 themes + custom #HEX accent with WCAG contrast), verified product sourcing, adaptive editorial formula (compact/standard/longform/custom), 3-persona factual & AIOSEO copywriting, blocking Python QA gates, LONG + SHORT HTML compilation with embedded specifications, Parent-Child WooCommerce CSV export, taxonomy verification, and 4-level existing store ID reconciliation."
+version: "4.2.0"
 ---
 
 # WooCommerce PIM & Catalog Production Workflow (V4 — Parent-First Audit Gate)
@@ -40,7 +40,29 @@ Extract these from the user prompt if provided; otherwise apply the neutral defa
 | `currency` | Price currency code (`USD`, `EUR`, etc.) | `USD` |
 | `language` | Output language for product copy & HTML labels (`en` or `fr`) | Match user request (`en` default) |
 | `editorial_preset` | Editorial word-count profile (`compact`, `standard`, `longform`, or `custom`) | `standard` (auto-adapt to user target) |
+| `theme` | Visual template layout (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`) | Saved default in `reference/theme_config.json` (`editorial-slate`) |
+| `accent_color` | Custom brand accent hex color (`#RRGGBB`, auto WCAG contrast) | Theme default (or saved in `reference/theme_config.json`) |
+| `with_cta` | Render bottom CTA buttons in `long-*.html` (`--with-cta` flag) | `false` (disabled by default, opt-in) |
 | `taxonomy_csv` | Optional WooCommerce categories export CSV for exact category validation | *(skip if not provided)* |
+
+---
+
+## Step 0 — Theme, Brand Color & CTA Selection (One-Time Interactive Onboarding)
+
+Before generating HTML, resolve the visual template using this **4-priority non-blocking policy**:
+
+1. **Explicit Request**: If the user already specified a theme, accent color, or CTA preference in their prompt, pass `--theme`, `--accent-color`, and/or `--with-cta` directly.
+2. **Saved Persistent Default**: Inspect `reference/theme_config.json` (or run `python <SKILL_DIR>/scripts/theme_registry.py --show`). If `"confirmed_by_user": true`, apply the saved default silently without asking again.
+3. **First-Time Interactive Onboarding**: If `"confirmed_by_user": false` AND the session is interactive (the user did not request an unattended/default-only run), share the bundled **offline interactive previewer** `<SKILL_DIR>/reference/html/theme-preview.html` and ask the user **one concise question**:
+   - Which layout theme they prefer (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`),
+   - Optional brand accent hex color (`#RRGGBB` — tested live in the previewer with automatic WCAG contrast),
+   - Whether bottom CTA buttons should stay `OFF` (default) or `ON`.
+   Once they reply, persist their choice as the new permanent default so future runs use it automatically:
+   ```bash
+   python <SKILL_DIR>/scripts/theme_registry.py --set-default "<theme>" --accent-color "<#RRGGBB>"
+   # Append --with-cta if the user opted into CTA buttons
+   ```
+4. **Autonomous / Non-Interactive Fallback**: If the user asks for an immediate default/batch run without questions, proceed directly with `reference/theme_config.json` (`editorial-slate`, CTA `OFF`).
 | `store_export_csv` | Optional existing WooCommerce products export CSV for Store ID linking | *(skip if not provided)* |
 
 ---
@@ -114,7 +136,7 @@ Because every storefront and product tier has different content depth requiremen
 - Place `full_specs` (or `full_specs_table` for appliances) **inside `long_description`**, strictly **before `cta`**.
 - Include exactly **4 items** in `long_description.experience_box.items` (`feature` + `benefice`/`benefit`) and **3–4 items** in `short_description.features`.
 - Populate `long_description.full_specs.footer.disclaimer` with the standard informational specifications disclaimer and 3 neutral source links.
-- Set `long_description.cta` with `top_link: "#"`, non-empty `top_label`, valid `store_link`, and non-empty `store_label`.
+- **CTA buttons are OFF by default** in compiled HTML. Only pass `--with-cta` (or set `generation_metadata.include_cta: true` + `long_description.cta`) when the user explicitly requests bottom CTA buttons.
 - Follow the official WooCommerce attribute order in `woocommerce_csv`:
   1. `Attribute 1 name`: `Color` (or `Couleur`)
   2. `Attribute 2 name`: `Storage` (or `Stockage`) *(optional for audio/wearable/appliance)*
@@ -159,13 +181,14 @@ python <SKILL_DIR>/scripts/build_product_pack.py \
   --data "<path/to/parent.json>" \
   --outdir "<output-dir>/<slug>" \
   --modele "<slug>" \
-  --store-name "<Store Name>" \
-  --store-url "<https://example.com/store>" \
-  --cta-label "<Visit Official Store>"
+  --store-name "<Store Name>"
+# Automatically uses saved default theme, accent color, and CTA setting from reference/theme_config.json.
+# Optional per-run overrides: --theme editorial-slate|nordic-emerald|obsidian-amber|classic-orange --accent-color "#6D28D9" --with-cta --store-url "<https://example.com/store>" --cta-label "<Visit Official Store>"
 
 python <SKILL_DIR>/scripts/validate_html_template.py \
   --product-path "<output-dir>/<slug>" \
   --data "<path/to/parent.json>"
+# Optional: append --with-cta if CTA buttons were enabled
 ```
 
 Passing `--data "<path/to/parent.json>"` automatically inherits the exact `editorial_formula` word count and H2 section bounds declared in the Parent JSON (you can also pass `--preset compact|standard|longform` or explicit `--min-words`/`--max-words`). Verify that `validate_html_template.py` prints `[PASS]` (exit code 0) and that **only** `short-<slug>.html` and `long-<slug>.html` exist (never `specs-<slug>.html`).
@@ -207,17 +230,19 @@ Verify that output reports `[PASS] 100% UNIQUE (0 duplicates)` (exit code 0).
 
 ## Bundled Files Reference
 
+- `scripts/theme_registry.py` — 4 built-in themes, `#RRGGBB` custom brand color + WCAG contrast helper, and persistent `reference/theme_config.json` CLI.
 - `scripts/audit_json_structure.py` — V4 JSON structural & `paired_variants` gate.
 - `scripts/validate_product_data.py` — Category required specs, weight bounds, and source URL validator.
-- `scripts/audit_aioseo_sentences.py` — Unitary EN/FR AIOSEO readability, transition rate, hyperbole & H1 auditor.
+- `scripts/audit_aioseo_sentences.py` — Unitary EN/FR AIOSEO readability, transition rate, word count, hyperbole & H1 auditor.
 - `scripts/audit_batch_aioseo.py` — Directory batch runner for `audit_aioseo_sentences.py`.
 - `scripts/copywriting_remediation.py` — EN/FR hyperbole detector & neutral rewriter.
-- `scripts/build_product_pack.py` — Compiles validated Parent JSON into `short-*.html` + `long-*.html` (embedded specs).
-- `scripts/validate_html_template.py` — Strict validator for compiled LONG + SHORT HTML.
-- `scripts/compile_woocommerce_csv.py` — End-to-end HTML + Parent-Child WooCommerce CSV compiler + taxonomy verifier.
+- `scripts/build_product_pack.py` — Compiles validated Parent JSON into themed `short-*.html` + `long-*.html` (embedded specs, opt-in CTA).
+- `scripts/validate_html_template.py` — Theme-agnostic strict validator for compiled LONG + SHORT HTML.
+- `scripts/compile_woocommerce_csv.py` — End-to-end themed HTML + Parent-Child WooCommerce CSV compiler + taxonomy verifier.
 - `scripts/link_store_ids.py` — 4-level deterministic Store ID matcher (EN `SKU`/`Name` & FR `UGS`/`Nom` exports).
-- `reference/schemas/` — 9 neutral V4 product pack JSON templates + `category_specs_map.json`.
-- `reference/html/` — Neutral HTML templates (`TEMPLATE_LONG.html`, `TEMPLATE_SHORT.html`, `TEMPLATE_APPLIANCE_LONG.html`, `TEMPLATE_APPLIANCE_SHORT.html`) and `Template-woocommerce-import.csv`.
+- `reference/theme_config.json` — Persistent default theme, brand accent hex color, and CTA opt-in state.
+- `reference/schemas/` — 9 neutral V4 product pack JSON templates (with `editorial_formula`) + `category_specs_map.json`.
+- `reference/html/` — Offline interactive `theme-preview.html`, neutral HTML templates (`TEMPLATE_LONG.html`, `TEMPLATE_SHORT.html`, `TEMPLATE_APPLIANCE_LONG.html`, `TEMPLATE_APPLIANCE_SHORT.html`), and `Template-woocommerce-import.csv`.
 
 ---
 

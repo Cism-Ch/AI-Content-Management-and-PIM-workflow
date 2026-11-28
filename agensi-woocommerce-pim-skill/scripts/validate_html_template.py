@@ -72,33 +72,38 @@ def validate_short_html(html: str) -> List[str]:
 def count_editorial_words_in_long_html(html: str) -> int:
     """
     Counts strictly the editorial body paragraphs (intro <p> + section <p> paragraphs),
-    stripping comments, H1, dark experience box, the entire specs-container (table + sources + disclaimer),
-    H2 headings, and the CTA container — matching audit_aioseo_sentences.py word-for-word.
+    stripping explicit EXPERIENCE_BOX, SPECS_BLOCK, and CTA_BLOCK markers (100% theme-agnostic),
+    so word counts match audit_aioseo_sentences.py identically across all 4 themes.
     """
-    visible = re.sub(r"<!--.*?-->", "", html, flags=re.DOTALL)
-    # Remove specs-container cleanly all the way up to the CTA flex container
-    no_specs = re.sub(
-        r'<div[^>]*class="[^"]*specs-container[^"]*"[^>]*>.*?(?=<div[^>]*display:\s*flex)',
+    cleaned = html
+    for marker in ("EXPERIENCE_BOX", "SPECS_BLOCK", "CTA_BLOCK"):
+        cleaned = re.sub(
+            rf"<!-- {marker}_START -->.*?<!-- {marker}_END -->",
+            "",
+            cleaned,
+            flags=re.DOTALL,
+        )
+    visible = re.sub(r"<!--.*?-->", "", cleaned, flags=re.DOTALL)
+    # Fallback strips for legacy HTML without explicit markers
+    visible = re.sub(
+        r'<div[^>]*class="[^"]*specs-container[^"]*"[^>]*>.*?(?=<div[^>]*display:\s*flex|</div>\s*$)',
         "",
         visible,
         flags=re.DOTALL | re.IGNORECASE,
     )
-    # Remove dark experience box
-    no_box = re.sub(
-        r"<div[^>]*background-color:\s*#1d1d1f.*?</div>",
+    visible = re.sub(
+        r'<div[^>]*(?:class="[^"]*experience-box[^"]*"|background-color:\s*#1d1d1f)[^>]*>.*?</div>',
         "",
-        no_specs,
+        visible,
         flags=re.DOTALL | re.IGNORECASE,
     )
-    # Remove CTA container
-    no_cta = re.sub(
-        r"<div[^>]*display:\s*flex.*?</div>",
+    visible = re.sub(
+        r'<div[^>]*(?:class="[^"]*product-cta-block[^"]*"|display:\s*flex)[^>]*>.*?</div>',
         "",
-        no_box,
+        visible,
         flags=re.DOTALL | re.IGNORECASE,
     )
-    # Extract strictly editorial <p> tags (intro + section paragraphs)
-    paragraphs = re.findall(r"<p[^>]*>(.*?)</p>", no_cta, flags=re.DOTALL | re.IGNORECASE)
+    paragraphs = re.findall(r"<p[^>]*>(.*?)</p>", visible, flags=re.DOTALL | re.IGNORECASE)
     plain = " ".join(re.sub(r"<[^>]+>", " ", p) for p in paragraphs)
     words = [w for w in plain.split() if w and not re.match(r"^[.,;:!?()\-–—]+$", w)]
     return len(words)
@@ -109,6 +114,7 @@ def validate_long_html(
     min_words: int = 300,
     max_words: int = 1000,
     min_sections: int = 2,
+    require_cta: bool = False,
 ) -> Tuple[List[str], int]:
     errors: List[str] = []
 
@@ -117,9 +123,9 @@ def validate_long_html(
     if not re.search(r'<h1[^>]*style="[^"]*font-size:', html):
         errors.append("LONG: Missing styled <h1>.")
 
-    # Count editorial H2 headings strictly outside specs-container
+    # Count editorial H2 headings strictly outside specs-container (theme-agnostic: any styled <h2>)
     before_specs = re.split(r'<div[^>]*class="[^"]*specs-container[^"]*"', html, maxsplit=1)[0]
-    h2_matches = re.findall(r"<h2[^>]*border-left:\s*5px\s+solid\s+#ff4800", before_specs, re.IGNORECASE)
+    h2_matches = re.findall(r'<h2[^>]*style="[^"]*"', before_specs, re.IGNORECASE)
     if len(h2_matches) < min_sections:
         errors.append(f"LONG: Expected at least {min_sections} styled editorial <h2> headings (found {len(h2_matches)}).")
 
@@ -141,25 +147,25 @@ def validate_long_html(
                     errors.append(f"LONG: Forbidden placeholder/N/A value in specs cell: '{txt}'.")
                     break
 
-    # CTA container with 2 buttons (#ff4800 & #1d1d1f)
-    cta_match = re.search(r"<div[^>]*display:\s*flex[^>]*>.*?</div>", html, re.DOTALL)
-    if not cta_match:
-        errors.append("LONG: Missing CTA flex container.")
-    else:
+    # Optional CTA container (required only when --with-cta is passed; validated if present)
+    cta_match = re.search(r'<div[^>]*(?:class="[^"]*product-cta-block[^"]*"|display:\s*flex)[^>]*>.*?</div>', html, re.DOTALL)
+    if require_cta and not cta_match:
+        errors.append("LONG: Missing CTA flex container (--with-cta enabled).")
+    elif cta_match:
         cta_html = cta_match.group(0)
         links = re.findall(r"<a\s+[^>]*>", cta_html)
         if len(links) < 2:
-            errors.append(f"LONG: CTA container must include 2 buttons (found {len(links)}).")
-        if not re.search(r"background-color:\s*#ff4800", cta_html, re.IGNORECASE):
-            errors.append("LONG: Primary CTA button must use #ff4800.")
-        if not re.search(r"background-color:\s*#1d1d1f", cta_html, re.IGNORECASE):
-            errors.append("LONG: Secondary CTA button must use #1d1d1f.")
+            errors.append(f"LONG: CTA container must include 2 buttons when enabled (found {len(links)}).")
 
-    # Unreplaced placeholders & forbidden domains
-    orphans = re.findall(
-        r"<!-- ((?:SPEC_|VAR_|SECTION_|EDITORIAL_|BOX_|TITRE_|INTRO_|CTA_|SEO_|DYNAMIC_|SOURCES_|ENERGY_)[A-Z0-9_]+) -->",
-        html,
-    )
+    # Unreplaced placeholders & forbidden domains (ignore intentional *_START/*_END boundary markers)
+    orphans = [
+        o
+        for o in re.findall(
+            r"<!-- ((?:STYLE_|SPEC_|VAR_|SECTION_|EDITORIAL_|BOX_|TITRE_|INTRO_|CTA_|SEO_|DYNAMIC_|SOURCES_|ENERGY_)[A-Z0-9_]+) -->",
+            html,
+        )
+        if not o.endswith(("_START", "_END"))
+    ]
     if orphans:
         errors.append(f"LONG: Unreplaced HTML comment placeholder(s): {orphans}.")
     visible_no_comments = re.sub(r"<!--.*?-->", "", html, flags=re.DOTALL)
@@ -226,6 +232,7 @@ def main() -> None:
     parser.add_argument("--min-words", type=int, default=None, help="Override minimum editorial word count.")
     parser.add_argument("--max-words", type=int, default=None, help="Override maximum editorial word count.")
     parser.add_argument("--min-sections", type=int, default=None, help="Override minimum editorial H2 sections (default: 2).")
+    parser.add_argument("--with-cta", action="store_true", help="Require bottom CTA buttons to be present.")
     args = parser.parse_args()
 
     pdir = Path(args.product_path)
@@ -263,6 +270,7 @@ def main() -> None:
             min_words=eff_min,
             max_words=eff_max,
             min_sections=eff_sec,
+            require_cta=args.with_cta,
         )
         word_counts.append(f"{lf.name}={wc}w")
         for e in errs:

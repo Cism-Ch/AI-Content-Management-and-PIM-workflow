@@ -87,6 +87,7 @@ def audit_file(
     max_sections: int = 6,
     min_paras: int = 1,
     max_paras: int = 3,
+    require_cta: bool = False,
 ) -> Dict[str, Any]:
     rel_path = os.path.relpath(filepath)
     issues: List[str] = []
@@ -243,10 +244,13 @@ def audit_file(
                         disclaimer_status = "INVALID"
                         issues.append("Disclaimer text in 'full_specs.footer' does not include a standard specification notice.")
 
-        # CTA block
+        # Optional CTA block (validated if present or if --require-cta is set)
         cta = long_desc.get("cta")
-        if not isinstance(cta, dict):
-            issues.append("Missing or invalid 'long_description.cta' object.")
+        if cta is None:
+            if require_cta:
+                issues.append("Missing 'long_description.cta' object (--require-cta enabled).")
+        elif not isinstance(cta, dict):
+            issues.append("Invalid 'long_description.cta' object (must be a dict).")
         else:
             top_link = str(cta.get("top_link", "")).strip()
             top_label = str(cta.get("top_label", "")).strip()
@@ -383,6 +387,7 @@ def main() -> None:
     parser.add_argument("--max-sections", type=int, default=6, help="Maximum allowed H2 sections (default: 6).")
     parser.add_argument("--min-paras", type=int, default=1, help="Minimum paragraphs per section (default: 1).")
     parser.add_argument("--max-paras", type=int, default=3, help="Maximum paragraphs per section (default: 3).")
+    parser.add_argument("--require-cta", action="store_true", help="Require 'long_description.cta' block (optional by default).")
     parser.add_argument("--fix-disclaimer", action="store_true", help="Auto-insert default disclaimer if missing.")
     args = parser.parse_args()
 
@@ -422,6 +427,7 @@ def main() -> None:
             max_sections=args.max_sections,
             min_paras=args.min_paras,
             max_paras=args.max_paras,
+            require_cta=args.require_cta,
         )
         if res["status"] == "PASS":
             pass_count += 1

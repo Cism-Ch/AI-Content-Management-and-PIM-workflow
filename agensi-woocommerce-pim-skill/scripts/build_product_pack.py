@@ -1,25 +1,30 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-build_product_pack.py — Generic HTML Builder (LONG + SHORT only) from Parent Product JSON (V4).
+build_product_pack.py — Generic Theme-Aware HTML Builder (LONG + SHORT only) from Parent Product JSON (V4.2).
 
 Compiles a validated Parent Product JSON into:
   - short-<slug>.html (WooCommerce short description + SEO metadata comments)
-  - long-<slug>.html  (WooCommerce long description with embedded full specifications table + CTA)
+  - long-<slug>.html  (WooCommerce long description with embedded full specs table + themed inline CSS)
 
-No separate specs-*.html file is generated (specifications are embedded inside long-*.html).
+Features:
+  - 4 built-in WooCommerce-safe themes (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`)
+  - Custom brand hex accent color (`--accent-color "#RRGGBB"`) with automatic WCAG contrast adjustment
+  - Persistent user defaults loaded automatically from `reference/theme_config.json`
+  - Bottom CTA buttons OFF by default (opt-in via `--with-cta` or `theme_config.json`)
+  - No separate specs-*.html file is generated (specifications are embedded inside long-*.html)
 
 Usage:
   python scripts/build_product_pack.py --data "product-data/acme-phone.json" --outdir "out/acme-phone" --modele "acme-phone"
+  python scripts/build_product_pack.py --data "product-data/acme-phone.json" --outdir "out/acme-phone" --modele "acme-phone" --theme obsidian-amber --accent-color "#6D28D9" --with-cta
 """
 
 import argparse
 import json
-import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -27,12 +32,8 @@ if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REFERENCE_HTML_DIR = SCRIPT_DIR.parent / "reference" / "html"
-
-STYLE_H2 = (
-    "font-size: clamp(20px, 3.5vw, 28px); font-weight: 700; color: #1d1d1f; "
-    "margin-top: 50px; margin-bottom: 20px; border-left: 5px solid #ff4800; padding-left: 15px;"
-)
-STYLE_BODY_P = "font-size: 16px; line-height: 1.75; margin-bottom: 20px;"
+sys.path.insert(0, str(SCRIPT_DIR))
+import theme_registry  # noqa: E402
 
 DEFAULT_DISCLAIMER_EN = (
     "Specifications Disclaimer: Technical specifications and product visuals are provided for informational "
@@ -138,7 +139,7 @@ def build_short_html(data: Dict[str, Any], store_name: str = "") -> str:
     sd = data.get("short_description", {}) or {}
     ld = data.get("long_description", {}) or {}
     lang = detect_lang(data)
-    brand, model, full_model = extract_brand_model(data)
+    _, model, full_model = extract_brand_model(data)
 
     brand_line = str(sd.get("brand_line") or sd.get("title_format") or "").strip()
     hook = str(sd.get("hook") or "").strip()
@@ -190,7 +191,111 @@ def build_short_html(data: Dict[str, Any], store_name: str = "") -> str:
     return "\n\n".join(lines) + "\n"
 
 
-def render_specs_table_html(specs_obj: Dict[str, Any], group: str, lang: str) -> str:
+def render_experience_box(box: Dict[str, Any], energy_label: str, energy_rating: str, show_energy: bool, t: Dict[str, str]) -> str:
+    box_title = str(box.get("box_title", "")).strip()
+    items = box.get("items", []) or []
+    mode = t["box_mode"]
+
+    energy_block = ""
+    if show_energy and energy_rating:
+        if mode == "light-grid":
+            energy_block = f'\n    <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid {t["border_light"]}; font-size: 12px; color: {t["text_muted"]};">{energy_label} : <strong style="color: {t["text_main"]};">{energy_rating}</strong></div>'
+        elif mode == "tinted-grid":
+            energy_block = f'\n    <div style="margin-top: 16px; padding-top: 10px; border-top: 1px dashed {t["accent_soft_border"]}; font-size: 12px; color: {t["accent_text"]};">{energy_label} : <strong>{energy_rating}</strong></div>'
+        elif mode == "dark-grid":
+            energy_block = f'\n    <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid #27272a; font-size: 12px; color: #a1a1aa;">{energy_label} : <strong style="color: {t["accent"]};">{energy_rating}</strong></div>'
+        else:
+            energy_block = f'\n    <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(255,255,255,0.18); font-size: 0.92em; font-weight: 700; color: {t["accent"]};">{energy_label} : <span style="color: #ffffff;">{energy_rating}</span></div>'
+
+    li_html: List[str] = []
+    for item in items:
+        feat = str(item.get("feature", "")).strip()
+        ben = str(item.get("benefice") or item.get("benefit") or "").strip()
+        suffix = "" if ben.endswith(".") else "."
+        if mode == "light-grid":
+            li_html.append(
+                f'      <li style="list-style: none !important; padding-left: 14px; border-left: 2px solid {t["accent"]}; font-size: 14px; color: {t["text_body"]};"><strong style="display: block; color: {t["text_main"]}; font-weight: 600; margin-bottom: 2px;">{feat}</strong>{ben}{suffix}</li>'
+            )
+        elif mode == "tinted-grid":
+            li_html.append(
+                f'      <li style="list-style: none !important; font-size: 14px; color: {t["text_body"]};"><span style="color: {t["accent_text"]}; font-weight: 700; margin-right: 6px;">&#9679;</span><strong style="color: {t["text_main"]};">{feat}</strong> — {ben}{suffix}</li>'
+            )
+        elif mode == "dark-grid":
+            li_html.append(
+                f'      <li style="list-style: none !important; font-size: 14px; color: #d4d4d8;"><strong style="display: block; color: #ffffff; margin-bottom: 2px;">{feat}</strong>{ben}{suffix}</li>'
+            )
+        else:
+            li_html.append(
+                f'      <li style="list-style: none !important; margin-bottom: 10px;"><strong>{feat}</strong> — {ben}{suffix}</li>'
+            )
+
+    items_joined = "\n".join(li_html)
+    if mode == "light-grid":
+        return (
+            f'  <div class="experience-box" style="background-color: #f8fafc; border: 1px solid {t["border_light"]}; border-radius: 14px; padding: 24px 26px; margin: 0 0 32px 0;">\n'
+            f'    <p style="margin: 0 0 16px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: {t["accent_text"]};">{box_title}</p>\n'
+            f'    <ul style="list-style: none !important; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px;">\n'
+            f'{items_joined}\n'
+            f'    </ul>{energy_block}\n'
+            f'  </div>'
+        )
+    if mode == "tinted-grid":
+        return (
+            f'  <div class="experience-box" style="background-color: {t["accent_soft_bg"]}; border: 1px solid {t["accent_soft_border"]}; border-radius: 14px; padding: 24px 26px; margin: 0 0 32px 0;">\n'
+            f'    <p style="margin: 0 0 14px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: {t["accent_text"]};">{box_title}</p>\n'
+            f'    <ul style="list-style: none !important; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 22px;">\n'
+            f'{items_joined}\n'
+            f'    </ul>{energy_block}\n'
+            f'  </div>'
+        )
+    if mode == "dark-grid":
+        return (
+            f'  <div class="experience-box" style="background-color: #18181b; color: #f4f4f5; border-radius: 14px; padding: 26px 28px; margin: 0 0 34px 0; border-top: 3px solid {t["accent"]};">\n'
+            f'    <p style="margin: 0 0 16px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: {t["accent"]};">{box_title}</p>\n'
+            f'    <ul style="list-style: none !important; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px;">\n'
+            f'{items_joined}\n'
+            f'    </ul>{energy_block}\n'
+            f'  </div>'
+        )
+    return (
+        f'  <div class="experience-box" style="background-color: #1d1d1f; color: #ffffff; border-radius: 16px; padding: 30px; margin: 30px 0; box-shadow: 0 8px 24px rgba(0,0,0,0.08);">\n'
+        f'    <p style="margin: 0 0 18px 0;"><strong style="color: {t["accent"]}; text-transform: uppercase; letter-spacing: 2px; font-size: 0.95em; font-weight: 700;">{box_title}</strong></p>\n'
+        f'    <ul style="list-style: none !important; padding-left: 0; margin: 0; color: #ffffff;">\n'
+        f'{items_joined}\n'
+        f'    </ul>{energy_block}\n'
+        f'  </div>'
+    )
+
+
+def render_editorial_sections(sections: List[Dict[str, Any]], t: Dict[str, str]) -> str:
+    body_p_style = f"font-size: 15.5px; line-height: 1.75; color: {t['text_body']}; margin: 0 0 16px 0;"
+    blocks: List[str] = []
+    for idx, sec in enumerate(sections):
+        if not isinstance(sec, dict):
+            continue
+        title = str(sec.get("h2_title", "")).strip()
+        if title:
+            if t["h2_mode"] == "underline":
+                blocks.append(
+                    f'  <h2 style="font-size: clamp(18px, 3vw, 24px); font-weight: 700; color: {t["text_main"]}; margin: 38px 0 14px 0; padding-bottom: 8px; border-bottom: 2px solid {t["accent_soft_border"]};">{title}</h2>'
+                )
+            elif t["h2_mode"] == "numbered":
+                num = f"{idx + 1:02d}"
+                blocks.append(
+                    f'  <h2 style="font-size: clamp(18px, 3vw, 24px); font-weight: 700; color: {t["text_main"]}; margin: 38px 0 14px 0; border-bottom: 1px solid {t["border_light"]}; padding-bottom: 10px;"><span style="font-size: 13px; font-weight: 700; color: {t["accent_text"]}; margin-right: 10px;">{num}</span>{title}</h2>'
+                )
+            else:
+                bar_w = "5px" if t["h2_mode"] == "left-bar-thick" else "3px"
+                blocks.append(
+                    f'  <h2 style="font-size: clamp(18px, 3vw, 25px); font-weight: 700; color: {t["text_main"]}; margin: 38px 0 14px 0; padding-left: 14px; border-left: {bar_w} solid {t["accent"]};">{title}</h2>'
+                )
+        for p in sec.get("paragraphs", []):
+            if isinstance(p, str) and p.strip():
+                blocks.append(f'  <p style="{body_p_style}">{p.strip()}</p>')
+    return "\n\n".join(blocks)
+
+
+def render_specs_table_html(specs_obj: Dict[str, Any], group: str, lang: str, t: Dict[str, str]) -> str:
     if not isinstance(specs_obj, dict):
         return ""
 
@@ -215,15 +320,21 @@ def render_specs_table_html(specs_obj: Dict[str, Any], group: str, lang: str) ->
         default_headers = ["Spécifications", "Caractéristique", "Détails"] if lang == "fr" else ["Specifications", "Feature", "Details"]
     col_headers = specs_obj.get("column_headers", default_headers)
 
+    sec_border = (
+        "2px solid #cbd5e1"
+        if t["name"] == "editorial-slate"
+        else (f"2px solid {t['accent_soft_border']}" if t["name"] == "nordic-emerald" else f"2px solid {t['accent']}")
+    )
+
     out = [
-        '    <div class="specs-table-wrapper" style="overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; max-width: 100%; border-radius: 12px; margin: 25px 0; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">',
+        f'    <div class="specs-table-wrapper" style="overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; max-width: 100%; border: 1px solid {t["border_light"]}; border-radius: 12px; margin: 20px 0;">',
         '    <table class="product-specs-table" style="width: 100%; min-width: 480px; border-collapse: collapse; background: #ffffff;">',
         "        <thead>",
-        "            <tr>",
+        f'            <tr style="background-color: {t["table_head_bg"]}; color: {t["table_head_fg"]};">',
     ]
     for hdr, width in zip(col_headers, col_widths):
         out.append(
-            f'                <th style="background-color: #ff4800; color: #ffffff; padding: 13px 10px; text-align: left; font-weight: 600; font-size: 13px; width: {width}; overflow-wrap: break-word; word-wrap: break-word;">{hdr}</th>'
+            f'                <th style="background-color: {t["table_head_bg"]}; color: {t["table_head_fg"]}; padding: 12px 14px; text-align: left; font-weight: 600; font-size: 13px; width: {width}; overflow-wrap: break-word; word-wrap: break-word;">{hdr}</th>'
         )
     out.extend(["            </tr>", "        </thead>", "        <tbody>"])
 
@@ -234,24 +345,24 @@ def render_specs_table_html(specs_obj: Dict[str, Any], group: str, lang: str) ->
         if not rows:
             continue
         rowspan = len(rows)
-        border_top = " border-top: 3px solid #ff4800;" if sec_idx > 0 else ""
+        border_top = f" border-top: {sec_border};" if sec_idx > 0 else ""
         for r_idx, row in enumerate(rows):
             label = str(row.get("label", "")).strip()
             val = sanitize_value(row.get("valeur") if "valeur" in row else row.get("value", ""), lang)
-            bg = "#ffffff" if r_idx % 2 == 0 else "#fbfbfb"
+            bg = "#ffffff" if r_idx % 2 == 0 else t["row_alt"]
             is_last = (sec_idx == total_sec - 1) and (r_idx == rowspan - 1)
-            border_bottom = "" if is_last else " border-bottom: 1px solid #f5f5f7;"
+            border_bottom = "" if is_last else f" border-bottom: 1px solid {t['border_light']};"
             tr_style = f"background-color: {bg};{border_bottom}{border_top if r_idx == 0 else ''}"
             out.append(f'            <tr style="{tr_style}">')
             if r_idx == 0:
                 out.append(
-                    f'                <td rowspan="{rowspan}" style="background-color: #f5f5f7; padding: 14px 10px; vertical-align: top; font-weight: 600; color: #ff4800; font-size: 13px; overflow-wrap: break-word; word-wrap: break-word;">{sec_name}</td>'
+                    f'                <td rowspan="{rowspan}" style="background-color: {t["table_cat_bg"]}; padding: 12px 14px; vertical-align: top; font-weight: 600; color: {t["accent_text"]}; font-size: 13px; overflow-wrap: break-word; word-wrap: break-word;">{sec_name}</td>'
                 )
             out.append(
-                f'                <td style="padding: 11px 10px; color: #86868b; font-size: 13px; overflow-wrap: break-word; word-wrap: break-word;">{label}</td>'
+                f'                <td style="padding: 11px 14px; color: {t["text_muted"]}; font-size: 13px; overflow-wrap: break-word; word-wrap: break-word;">{label}</td>'
             )
             out.append(
-                f'                <td style="padding: 11px 10px; color: #1d1d1f; font-size: 13px; overflow-wrap: break-word; word-wrap: break-word;">{val}</td>'
+                f'                <td style="padding: 11px 14px; color: {t["text_main"]}; font-size: 13.5px; overflow-wrap: break-word; word-wrap: break-word;">{val}</td>'
             )
             out.append("            </tr>")
 
@@ -292,11 +403,23 @@ def build_long_html(
     store_name: str = "",
     store_url: str = "",
     cta_label: str = "",
+    with_cta: Optional[bool] = None,
+    theme: Optional[str] = None,
+    accent_color: Optional[str] = None,
+    theme_config_path: Path = theme_registry.DEFAULT_CONFIG_PATH,
 ) -> str:
     group = detect_group(data)
     lang = detect_lang(data)
-    brand, model, full_model = extract_brand_model(data)
+    brand, _, full_model = extract_brand_model(data)
     ld = data.get("long_description", {}) or {}
+
+    t, cta_enabled = theme_registry.resolve_theme_options(
+        cli_theme=theme,
+        cli_accent=accent_color,
+        cli_with_cta=with_cta,
+        json_meta=data.get("generation_metadata"),
+        config_path=theme_config_path,
+    )
 
     tpl_name = "TEMPLATE_APPLIANCE_LONG.html" if group == "appliance" else "TEMPLATE_LONG.html"
     tpl_path = REFERENCE_HTML_DIR / tpl_name
@@ -304,36 +427,35 @@ def build_long_html(
         raise FileNotFoundError(f"HTML template not found: {tpl_path}")
     html = tpl_path.read_text(encoding="utf-8")
 
-    # Specs object
+    # Container, H1, Intro styles
+    style_container = (
+        f"font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; "
+        f"color: {t['text_main']}; line-height: 1.65; max-width: 100%; margin: 0 auto; padding: 32px 20px;"
+    )
+    style_h1 = (
+        f"font-size: clamp(22px, 4.5vw, 36px); font-weight: 800; line-height: 1.22; "
+        f"letter-spacing: -0.02em; margin: 0 0 24px 0; color: {t['text_main']}; text-align: {t['h1_align']};"
+    )
+    style_intro_p = f"font-size: clamp(16px, 2.2vw, 18px); line-height: 1.75; margin: 0 0 34px 0; color: {t['text_body']};"
+
+    # Experience box
+    energy_label = "Efficacité Énergétique" if lang == "fr" else "Energy Rating"
+    energy_rating = str(data.get("energy_rating") or ("Voir sur emballage constructeur" if lang == "fr" else "See manufacturer packaging")).strip()
+    box_html = render_experience_box(
+        ld.get("experience_box", {}) or {},
+        energy_label=energy_label,
+        energy_rating=energy_rating,
+        show_energy=(group != "appliance"),
+        t=t,
+    )
+
+    # Editorial sections
+    editorial_sections_html = render_editorial_sections(ld.get("sections", []), t)
+
+    # Specs header & table
     specs_obj = ld.get("full_specs_table") if group == "appliance" and ld.get("full_specs_table") else (ld.get("full_specs") or data.get("full_specs") or {})
     full_specs_meta = ld.get("full_specs") or {}
 
-    # Experience box items
-    box = ld.get("experience_box", {}) or {}
-    box_items_html = []
-    for item in box.get("items", []):
-        feat = str(item.get("feature", "")).strip()
-        ben = str(item.get("benefice") or item.get("benefit") or "").strip()
-        suffix = "" if ben.endswith(".") else "."
-        box_items_html.append(
-            f'      <li style="list-style: none !important; margin-bottom: 10px;"><strong>{feat}</strong> — {ben}{suffix}</li>'
-        )
-
-    # Dynamic H2 sections (supports 2 to 6 editorial sections with 1 to 3 paragraphs each)
-    sections = ld.get("sections", [])
-    editorial_blocks: List[str] = []
-    for sec in sections:
-        if not isinstance(sec, dict):
-            continue
-        h2_title = str(sec.get("h2_title", "")).strip()
-        if h2_title:
-            editorial_blocks.append(f'  <h2 style="{STYLE_H2}">{h2_title}</h2>')
-        for p in sec.get("paragraphs", []):
-            if isinstance(p, str) and p.strip():
-                editorial_blocks.append(f'  <p style="{STYLE_BODY_P}">{p.strip()}</p>')
-    editorial_sections_html = "\n\n".join(editorial_blocks)
-
-    # Specs header
     if group == "appliance":
         specs_title = str(specs_obj.get("title") or (f"Fiche Technique Complète : {full_model}" if lang == "fr" else f"Full Technical Specifications: {full_model}"))
         specs_subtitle = ""
@@ -342,13 +464,21 @@ def build_long_html(
         specs_title = str(hdr.get("title") or (f"Fiche Technique : {full_model}" if lang == "fr" else f"Technical Specifications: {full_model}"))
         specs_subtitle = str(hdr.get("subtitle") or (f"Spécifications matérielles du {full_model}." if lang == "fr" else f"Hardware specifications of the {full_model}."))
 
+    specs_header_html = (
+        f'    <div style="margin-bottom: 18px; border-bottom: 1px solid {t["border_light"]}; padding-bottom: 12px;">\n'
+        f'      <h2 style="font-size: clamp(1.25em, 3vw, 1.65em); font-weight: 700; margin: 0 0 6px 0; letter-spacing: -0.015em; color: {t["text_main"]};">{specs_title}</h2>'
+    )
+    if specs_subtitle:
+        specs_header_html += f'\n      <p style="font-size: 0.92em; color: {t["text_muted"]}; line-height: 1.5; max-width: 800px; margin: 0;">{specs_subtitle}</p>'
+    specs_header_html += "\n    </div>"
+
     # Sources & disclaimer
     sources = _collect_sources(data, full_specs_meta if isinstance(full_specs_meta, dict) else specs_obj, brand, full_model, lang)
-    sources_html = " &bull;\n      ".join(
-        f'<a href="{s["url"]}" style="color: #ff4800; text-decoration: none; margin: 0 8px;">{s["name"]}</a>'
+    sources_links = " &bull;\n      ".join(
+        f'<a href="{s["url"]}" style="color: {t["accent_text"]}; text-decoration: none; margin: 0 8px;">{s["name"]}</a>'
         for s in sources
     )
-
+    sources_label = "Sources & Crédibilité" if lang == "fr" else "Sources & Verification"
     disclaimer = ""
     if isinstance(full_specs_meta, dict):
         disclaimer = str(full_specs_meta.get("footer", {}).get("disclaimer", "")).strip()
@@ -357,43 +487,61 @@ def build_long_html(
     if not disclaimer:
         disclaimer = DEFAULT_DISCLAIMER_FR if lang == "fr" else DEFAULT_DISCLAIMER_EN
 
-    # CTA
+    sources_footer_html = (
+        f'    <div style="font-size: 0.8em; color: {t["text_muted"]}; margin-top: 24px; text-align: center; border-top: 1px solid {t["border_light"]}; padding-top: 16px;">\n'
+        f'      <strong>{sources_label} :</strong>\n'
+        f'      {sources_links}\n'
+        f'      <br>\n'
+        f'      <span style="font-style: italic; display: block; margin-top: 8px;">{disclaimer}</span>\n'
+        f'    </div>'
+    )
+
+    # Optional CTA block (OFF by default)
     cta = ld.get("cta", {}) or {}
-    cta_top_url = str(cta.get("top_link") or "#").strip()
-    cta_top_label = str(cta.get("top_label") or ("Remonter pour commander" if lang == "fr" else "Back to top to order")).strip()
-    cta_store_url = str(store_url or cta.get("store_link") or cta.get("boutiques_link") or "#").strip()
-    cta_store_label = str(cta_label or cta.get("store_label") or cta.get("boutiques_label") or ("Voir la boutique" if lang == "fr" else "Visit Official Store")).strip()
+    cta_block_html = ""
+    if cta_enabled:
+        cta_top_url = str(cta.get("top_link") or "#").strip()
+        cta_top_label = str(cta.get("top_label") or ("Remonter pour commander" if lang == "fr" else "Back to top to order")).strip()
+        cta_store_url = str(store_url or cta.get("store_link") or cta.get("boutiques_link") or "#").strip()
+        cta_store_label = str(cta_label or cta.get("store_label") or cta.get("boutiques_label") or ("Voir la boutique" if lang == "fr" else "Visit Official Store")).strip()
+        cta_block_html = (
+            '  <div class="product-cta-block" style="display: flex; gap: 14px; justify-content: center; margin: 28px 0; flex-wrap: wrap;">\n'
+            f'    <a style="background-color: {t["accent"]}; color: {t["accent_on_bg"]} !important; padding: 14px 28px; text-decoration: none; border-radius: {t["cta_radius"]}; font-weight: 600; text-align: center; flex-grow: 1; max-width: 290px;" href="{cta_top_url}">{cta_top_label}</a>\n'
+            f'    <a style="background-color: {t["text_main"]}; color: #ffffff !important; padding: 14px 28px; text-decoration: none; border-radius: {t["cta_radius"]}; font-weight: 600; text-align: center; flex-grow: 1; max-width: 290px;" href="{cta_store_url}">{cta_store_label}</a>\n'
+            '  </div>'
+        )
 
     seo_title, meta_desc, focus_kw, lsi_kws = resolve_seo(data, store_name, lang)
 
     replacements = {
+        "<!-- STYLE_CONTAINER -->": style_container,
+        "<!-- STYLE_H1 -->": style_h1,
         "<!-- TITRE_H1 -->": str(ld.get("h1", full_model)).strip(),
-        "<!-- BOX_TITLE -->": str(box.get("box_title", "")).strip(),
-        "<!-- BOX_ITEMS -->": "\n".join(box_items_html),
-        "<!-- ENERGY_LABEL -->": "Efficacité Énergétique" if lang == "fr" else "Energy Rating",
-        "<!-- ENERGY_RATING -->": str(data.get("energy_rating") or ("Voir sur emballage constructeur" if lang == "fr" else "See manufacturer packaging")).strip(),
+        "<!-- EXPERIENCE_BOX_BLOCK -->": box_html,
+        "<!-- STYLE_INTRO_P -->": style_intro_p,
         "<!-- INTRO_PARAGRAPHE -->": str(ld.get("intro_paragraph", "")).strip(),
         "<!-- EDITORIAL_SECTIONS -->": editorial_sections_html,
-        "<!-- SPECS_HEADER_TITLE -->": specs_title,
-        "<!-- SPECS_HEADER_SUBTITLE -->": specs_subtitle,
-        "<!-- DYNAMIC_SPECS_TABLE -->": render_specs_table_html(specs_obj, group, lang),
-        "<!-- SOURCES_LABEL -->": "Sources & Crédibilité" if lang == "fr" else "Sources & Verification",
-        "<!-- SOURCES_LINKS -->": sources_html,
-        "<!-- SPEC_DISCLAIMER -->": disclaimer,
-        "<!-- CTA_TOP_URL -->": cta_top_url,
-        "<!-- CTA_TOP_LABEL -->": cta_top_label,
-        "<!-- CTA_STORE_URL -->": cta_store_url,
-        "<!-- CTA_STORE_LABEL -->": cta_store_label,
+        "<!-- SPECS_HEADER_BLOCK -->": specs_header_html,
+        "<!-- DYNAMIC_SPECS_TABLE -->": render_specs_table_html(specs_obj, group, lang, t),
+        "<!-- SOURCES_FOOTER_BLOCK -->": sources_footer_html,
+        "<!-- CTA_BLOCK -->": cta_block_html,
         "<!-- SEO_TITLE -->": seo_title,
         "<!-- SEO_META_DESC -->": meta_desc,
         "<!-- SEO_FOCUS_KEYWORD -->": focus_kw,
         "<!-- SEO_LSI_KEYWORDS -->": ", ".join(lsi_kws),
     }
+
     for token, val in replacements.items():
         html = html.replace(token, val)
 
-    # Check for leftover unreplaced placeholders
-    orphans = re.findall(r"<!-- ((?:SPEC_|VAR_|SECTION_|EDITORIAL_|BOX_|TITRE_|INTRO_|CTA_|SEO_|DYNAMIC_|SOURCES_|ENERGY_)[A-Z0-9_]+) -->", html)
+    orphans = [
+        o
+        for o in re.findall(
+            r"<!-- ((?:STYLE_|SPEC_|VAR_|SECTION_|EDITORIAL_|EXPERIENCE_BOX_BLOCK|BOX_|TITRE_|INTRO_|CTA_BLOCK|SEO_|DYNAMIC_|SOURCES_|ENERGY_)[A-Z0-9_]*) -->",
+            html,
+        )
+        if not o.endswith(("_START", "_END"))
+    ]
     if orphans:
         raise ValueError(f"Unreplaced HTML placeholders remaining: {orphans}")
 
@@ -401,22 +549,46 @@ def build_long_html(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compile Parent Product JSON into long & short HTML (V4).")
+    parser = argparse.ArgumentParser(description="Compile Parent Product JSON into themed LONG + SHORT HTML (V4.2).")
     parser.add_argument("--data", required=True, help="Path to validated Parent Product JSON.")
     parser.add_argument("--outdir", required=True, help="Output directory for generated HTML files.")
     parser.add_argument("--modele", required=True, help="Product slug (e.g., acme-x1-pro).")
     parser.add_argument("--store-name", default="", help="Optional store name fallback for SEO metadata.")
     parser.add_argument("--store-url", default="", help="Optional override for secondary CTA store URL.")
     parser.add_argument("--cta-label", default="", help="Optional override for secondary CTA label.")
+    parser.add_argument("--theme", default=None, choices=list(theme_registry.AVAILABLE_THEMES), help="Visual template theme.")
+    parser.add_argument("--accent-color", default=None, help="Custom brand accent color in #RRGGBB hex format.")
+    parser.add_argument("--with-cta", action="store_true", help="Force-enable bottom CTA buttons.")
+    parser.add_argument("--no-cta", action="store_true", help="Force-disable bottom CTA buttons.")
+    parser.add_argument("--theme-config", default=str(theme_registry.DEFAULT_CONFIG_PATH), help="Optional path to theme_config.json.")
     args = parser.parse_args()
 
+    cta_override: Optional[bool] = True if args.with_cta else (False if args.no_cta else None)
     data = json.loads(Path(args.data).read_text(encoding="utf-8"))
     group = detect_group(data)
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
 
+    cfg_path = Path(args.theme_config)
+    t_tokens, eff_cta = theme_registry.resolve_theme_options(
+        cli_theme=args.theme,
+        cli_accent=args.accent_color,
+        cli_with_cta=cta_override,
+        json_meta=data.get("generation_metadata"),
+        config_path=cfg_path,
+    )
+
     short_html = build_short_html(data, store_name=args.store_name)
-    long_html = build_long_html(data, store_name=args.store_name, store_url=args.store_url, cta_label=args.cta_label)
+    long_html = build_long_html(
+        data,
+        store_name=args.store_name,
+        store_url=args.store_url,
+        cta_label=args.cta_label,
+        with_cta=cta_override,
+        theme=args.theme,
+        accent_color=args.accent_color,
+        theme_config_path=cfg_path,
+    )
 
     short_path = outdir / f"short-{args.modele}.html"
     long_path = outdir / f"long-{args.modele}.html"
@@ -424,7 +596,7 @@ def main() -> None:
     long_path.write_text(long_html, encoding="utf-8")
 
     print(f"[OK] Generated {short_path}")
-    print(f"[OK] Generated {long_path} (group={group.upper()}, specs embedded)")
+    print(f"[OK] Generated {long_path} (group={group.upper()}, theme={t_tokens['name']}, accent={t_tokens['accent']}, cta={'ON' if eff_cta else 'OFF'})")
 
 
 if __name__ == "__main__":
