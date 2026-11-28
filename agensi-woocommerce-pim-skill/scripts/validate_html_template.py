@@ -22,11 +22,30 @@ Usage:
 """
 
 import argparse
+import html as html_lib
 import json
 import re
 import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
+
+MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
+UNSAFE_HTML_PATTERNS = [
+    (r"<\s*script\b", "Forbidden <script> tag detected"),
+    (r"<\s*iframe\b", "Forbidden <iframe> tag detected"),
+    (r"<\s*object\b", "Forbidden <object> tag detected"),
+    (r"\b(?:javascript|vbscript)\s*:", "Forbidden javascript:/vbscript: URI scheme detected"),
+    (r"data\s*:\s*text/html", "Forbidden data:text/html URI detected"),
+    (r"<[^>]+\bon[a-z]{2,20}\s*=", "Forbidden inline HTML event handler (on*=) detected"),
+]
+
+
+def check_html_security(visible_html: str, prefix: str) -> List[str]:
+    sec_errors: List[str] = []
+    for pat, msg in UNSAFE_HTML_PATTERNS:
+        if re.search(pat, visible_html, re.IGNORECASE):
+            sec_errors.append(f"{prefix}: [SECURITY] {msg}.")
+    return sec_errors
 
 if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -66,6 +85,7 @@ def validate_short_html(html: str) -> List[str]:
         errors.append("SHORT: Unreplaced {{...}} placeholder found.")
     if "<!-- AIOSEO METADATA:" not in html:
         errors.append("SHORT: Missing <!-- AIOSEO METADATA --> block.")
+    errors.extend(check_html_security(visible, "SHORT"))
     return errors
 
 
@@ -104,7 +124,7 @@ def count_editorial_words_in_long_html(html: str) -> int:
         flags=re.DOTALL | re.IGNORECASE,
     )
     paragraphs = re.findall(r"<p[^>]*>(.*?)</p>", visible, flags=re.DOTALL | re.IGNORECASE)
-    plain = " ".join(re.sub(r"<[^>]+>", " ", p) for p in paragraphs)
+    plain = html_lib.unescape(" ".join(re.sub(r"<[^>]+>", " ", p) for p in paragraphs))
     words = [w for w in plain.split() if w and not re.match(r"^[.,;:!?()\-–—]+$", w)]
     return len(words)
 
@@ -141,7 +161,7 @@ def validate_long_html(
         if len(rowspans) < 4:
             errors.append(f"LONG: Specs table must contain at least 4 grouped sections (found {len(rowspans)}).")
         for td in re.findall(r"<td[^>]*>(.*?)</td>", table_html, re.DOTALL):
-            txt = re.sub(r"<[^>]+>", "", td).strip()
+            txt = html_lib.unescape(re.sub(r"<[^>]+>", "", td)).strip()
             for pat in FORBIDDEN_CELL_VALUES:
                 if re.search(pat, txt, re.IGNORECASE):
                     errors.append(f"LONG: Forbidden placeholder/N/A value in specs cell: '{txt}'.")
@@ -169,10 +189,12 @@ def validate_long_html(
     if orphans:
         errors.append(f"LONG: Unreplaced HTML comment placeholder(s): {orphans}.")
     visible_no_comments = re.sub(r"<!--.*?-->", "", html, flags=re.DOTALL)
-    if re.search(r"\{\{[^}]+\}\}", visible_no_comments):
+    errors.extend(check_html_security(visible_no_comments, "LONG"))
+    visible_unescaped = html_lib.unescape(visible_no_comments)
+    if re.search(r"\{\{[^}]+\}\}", visible_unescaped):
         errors.append("LONG: Unreplaced {{...}} placeholder found in visible HTML.")
     for dom in FORBIDDEN_DOMAINS:
-        if dom in visible_no_comments.lower():
+        if dom in visible_unescaped.lower():
             errors.append(f"LONG: Forbidden third-party domain '{dom}' found in visible HTML.")
 
     editorial_words = count_editorial_words_in_long_html(html)
@@ -260,11 +282,17 @@ def main() -> None:
         )
 
     for sf in short_files:
+        if sf.stat().st_size > MAX_FILE_BYTES:
+            all_errors.append(f"[{sf.name}] File exceeds max safety size ({MAX_FILE_BYTES} bytes).")
+            continue
         for e in validate_short_html(sf.read_text(encoding="utf-8")):
             all_errors.append(f"[{sf.name}] {e}")
 
     word_counts = []
     for lf in long_files:
+        if lf.stat().st_size > MAX_FILE_BYTES:
+            all_errors.append(f"[{lf.name}] File exceeds max safety size ({MAX_FILE_BYTES} bytes).")
+            continue
         errs, wc = validate_long_html(
             lf.read_text(encoding="utf-8"),
             min_words=eff_min,

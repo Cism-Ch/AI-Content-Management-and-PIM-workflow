@@ -24,8 +24,10 @@ Usage:
 
 import argparse
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -244,8 +246,18 @@ def save_config(
         "confirmed_by_user": bool(confirmed),
         "available_themes": list(AVAILABLE_THEMES),
     }
+    if config_path.suffix.lower() != ".json":
+        raise ValueError(f"Config path must end with '.json' (got '{config_path}').")
     config_path.parent.mkdir(parents=True, exist_ok=True)
-    config_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=str(config_path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fw:
+            fw.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+        os.replace(tmp_name, config_path)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
     return cfg
 
 

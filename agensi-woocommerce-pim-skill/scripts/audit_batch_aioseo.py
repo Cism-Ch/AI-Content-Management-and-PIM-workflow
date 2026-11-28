@@ -56,7 +56,6 @@ def main() -> None:
         cmd = [
             sys.executable,
             str(AUDITOR_SCRIPT),
-            fp,
             "--lang",
             args.lang,
             "--max-long-pct",
@@ -66,6 +65,7 @@ def main() -> None:
             cmd.extend(["--min-words", str(args.min_words)])
         if args.max_words is not None:
             cmd.extend(["--max-words", str(args.max_words)])
+        cmd.extend(["--", fp])
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         status = "PASS" if res.returncode == 0 else "FAIL"
         if res.returncode == 0:

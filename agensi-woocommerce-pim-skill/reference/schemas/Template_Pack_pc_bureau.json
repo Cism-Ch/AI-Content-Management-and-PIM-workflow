@@ -1,6 +1,6 @@
 {
-  "template_version": "4.0",
-  "schema_version": "4.0",
+  "template_version": "4.4",
+  "schema_version": "4.4",
   "product_type": "tech",
   "template_group": "TECH",
   "energy_rating": "Non spécifiée (voir sur emballage constructeur)",
@@ -108,8 +108,8 @@
     "Attribute 3 default": "",
     "Attribute 3 visible": "1",
     "Attribute 3 global": "1",
-    "Attribute 4 name": "Poids",
-    "Attribute 4 value(s)": "X.XXX kg",
+    "Attribute 4 name": "",
+    "Attribute 4 value(s)": "",
     "Attribute 4 default": "X.XXX kg",
     "Attribute 4 visible": "1",
     "Attribute 4 global": "1"

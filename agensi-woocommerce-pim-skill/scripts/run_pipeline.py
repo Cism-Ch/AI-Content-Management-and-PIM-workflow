@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-run_pipeline.py — Single-Entry Orchestrator for the V4.3 WooCommerce PIM Workflow.
+run_pipeline.py — Single-Entry Orchestrator for the V4.4 WooCommerce PIM Workflow.
 
 Executes the full Parent-First QA & Compilation pipeline in deterministic order and stops
 immediately at the first failing gate with a unified summary:
 
   Gate 1: audit_json_structure.py       (V4 schema, paired_variants, editorial_formula)
-  Gate 2: validate_product_data.py      (Required category specs, weight bounds, >=2 sources)
+  Gate 2: validate_product_data.py      (Required category specs, optional weight, safe http(s) sources)
   Gate 3: audit_batch_aioseo.py         (0% >20 words, 31-49% transitions, word count bounds, 0 hyperboles, H1)
   Gate 4: copywriting_remediation.py    (Standalone EN/FR hyperbole detection gate)
   Step 5: compile_woocommerce_csv.py    (Themed LONG + SHORT HTML + Parent-Child WooCommerce CSV + taxonomy check)
-  Gate 6: validate_html_template.py     (Strict theme-agnostic HTML validation inheriting each JSON's editorial_formula)
+  Gate 6: validate_html_template.py     (Strict theme-agnostic HTML + XSS/safety validation per pack)
 
 Usage:
   python scripts/run_pipeline.py --input "product-data/" --outdir "out/catalog" --output-csv "out/catalog/woocommerce-import.csv"
@@ -19,6 +19,7 @@ Usage:
 """
 
 import argparse
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -46,7 +47,7 @@ def run_step(label: str, cmd: List[str]) -> bool:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="End-to-end WooCommerce PIM QA + HTML + CSV pipeline (V4.3).")
+    parser = argparse.ArgumentParser(description="End-to-end WooCommerce PIM QA + HTML + CSV pipeline (V4.4).")
     parser.add_argument("--input", required=True, help="Parent Product JSON file or directory of JSON files.")
     parser.add_argument("--outdir", required=True, help="Output directory for compiled HTML product packs.")
     parser.add_argument("--output-csv", required=True, help="Output path for consolidated WooCommerce CSV.")
@@ -69,20 +70,18 @@ def main() -> None:
         print(f"[ERROR] Input path not found: {inp}")
         sys.exit(2)
 
+    if args.taxonomy_csv and not Path(args.taxonomy_csv).is_file():
+        print(f"[ERROR] Taxonomy CSV not found: {args.taxonomy_csv}")
+        sys.exit(2)
+
     is_dir = inp.is_dir()
     json_files = sorted(p for p in inp.rglob("*.json") if not p.name.startswith("hyp_")) if is_dir else [inp]
     if not json_files:
         print(f"[ERROR] No JSON files found in: {inp}")
         sys.exit(1)
 
-    # Resolve effective CTA flag (so Gate 6 matches Step 5)
+    pack_slugs = cwc.resolve_pack_slugs(json_files)
     cta_override: Optional[bool] = True if args.with_cta else (False if args.no_cta else None)
-    _, eff_cta = theme_registry.resolve_theme_options(
-        cli_theme=args.theme,
-        cli_accent=args.accent_color,
-        cli_with_cta=cta_override,
-    )
-
     py = sys.executable
 
     # Gate 1: Structural JSON audit
@@ -157,14 +156,25 @@ def main() -> None:
     if not run_step("STEP 5/6 — HTML Compilation & Parent-Child WooCommerce CSV Build", cmd_s5):
         sys.exit(1)
 
-    # Gate 6: Validate every compiled HTML pack against its Parent JSON editorial_formula
+    # Gate 6: Validate every compiled HTML pack against its Parent JSON editorial_formula & effective CTA mode
     print("\n" + "=" * 72, flush=True)
-    print(f"  GATE 6/6 — Compiled HTML Validation ({len(json_files)} pack(s))", flush=True)
+    print(f"  GATE 6/6 — Compiled HTML & Security Validation ({len(json_files)} pack(s))", flush=True)
     print("=" * 72, flush=True)
     outdir = Path(args.outdir)
     for jf in json_files:
-        slug = cwc.slugify(jf.stem)
+        slug = pack_slugs[jf]
         pack_dir = outdir / slug
+        json_meta = {}
+        try:
+            json_meta = json.loads(jf.read_text(encoding="utf-8")).get("generation_metadata") or {}
+        except Exception:
+            pass
+        _, eff_cta = theme_registry.resolve_theme_options(
+            cli_theme=args.theme,
+            cli_accent=args.accent_color,
+            cli_with_cta=cta_override,
+            json_meta=json_meta,
+        )
         cmd_g6 = [
             py,
             str(SCRIPT_DIR / "validate_html_template.py"),

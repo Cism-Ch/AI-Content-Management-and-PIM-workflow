@@ -27,7 +27,38 @@ import json
 import os
 import re
 import sys
+import tempfile
+from pathlib import Path
 from typing import Any, Dict, List
+from urllib.parse import urlparse
+
+MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
+
+
+def _is_safe_http_url(url: str) -> bool:
+    u = str(url or "").strip()
+    if not u or any(ch in u for ch in ('"', "'", "<", ">", " ", "\t", "\r", "\n")):
+        return False
+    if any(ord(ch) < 32 for ch in u):
+        return False
+    try:
+        parsed = urlparse(u)
+    except ValueError:
+        return False
+    return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc) and "." in parsed.netloc
+
+
+def _atomic_write_json(filepath: str, data: Dict[str, Any]) -> None:
+    target = Path(filepath)
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fw:
+            json.dump(data, fw, ensure_ascii=False, indent=2)
+        os.replace(tmp_name, target)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
 
 if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -95,8 +126,10 @@ def audit_file(
     disclaimer_status = "UNKNOWN"
     required_tags = required_tags or []
 
-    # 1. JSON syntax
+    # 1. JSON syntax & file size guard
     try:
+        if os.path.getsize(filepath) > MAX_FILE_BYTES:
+            raise ValueError(f"File exceeds maximum allowed size ({MAX_FILE_BYTES} bytes).")
         with open(filepath, "r", encoding="utf-8") as f:
             data = json.load(f)
     except Exception as exc:
@@ -112,8 +145,8 @@ def audit_file(
     version = str(data.get("template_version") or data.get("schema_version") or "").strip()
     if not version:
         issues.append("Missing schema version ('template_version' or 'schema_version').")
-    elif version not in ("4.3", "4.2", "4.1", "4.0", "3.4"):
-        issues.append(f"Unsupported version '{version}' (expected '4.3', '4.2', '4.1', '4.0', or '3.4').")
+    elif version not in ("4.4", "4.3", "4.2", "4.1", "4.0", "3.4"):
+        issues.append(f"Unsupported version '{version}' (expected '4.4', '4.3', '4.2', '4.1', '4.0', or '3.4').")
 
     # 2b. Optional adaptive editorial_formula validation
     expected_sections: int | None = None
@@ -231,8 +264,7 @@ def audit_file(
                         fs.setdefault("footer", {})["disclaimer"] = (
                             DEFAULT_DISCLAIMER_FR if lang.startswith("fr") else DEFAULT_DISCLAIMER_EN
                         )
-                        with open(filepath, "w", encoding="utf-8") as fw:
-                            json.dump(data, fw, ensure_ascii=False, indent=2)
+                        _atomic_write_json(filepath, data)
                         disclaimer_status = "FIXED"
                     else:
                         issues.append("Missing non-empty 'disclaimer' in 'long_description.full_specs.footer'.")
@@ -261,8 +293,8 @@ def audit_file(
                 issues.append(f"CTA 'top_link' must be '#' (found '{top_link}').")
             if not top_label:
                 issues.append("CTA 'top_label' must not be empty.")
-            if not store_link or (not store_link.startswith(("http://", "https://")) and "{{" not in store_link):
-                issues.append(f"CTA 'store_link'/'boutiques_link' must be a valid URL (found '{store_link}').")
+            if not store_link or (not _is_safe_http_url(store_link) and not re.fullmatch(r"\{\{[A-Z0-9_]+\}\}", store_link)):
+                issues.append(f"CTA 'store_link'/'boutiques_link' must be a valid safe http(s) URL (found '{store_link}').")
             if not store_label:
                 issues.append("CTA 'store_label'/'boutiques_label' must not be empty.")
 
@@ -321,8 +353,8 @@ def audit_file(
 
         if a4 in ("Weight", "Poids"):
             w_val = str(woo.get("Attribute 4 value(s)", "")).strip()
-            if w_val and not re.search(r"^\d+(\.\d+)?\s*kg$", w_val, re.IGNORECASE):
-                warnings.append(f"Unnormalized weight '{w_val}' (expected format '0.XXX kg').")
+            if w_val.lower() in ("n/a", "na", "tbd", "todo", "null", "none"):
+                warnings.append(f"Placeholder weight '{w_val}' in Attribute 4 — omit Attribute 4 when weight is unavailable.")
 
         tags_val = str(woo.get("Tags", "")).strip()
         if not tags_val:

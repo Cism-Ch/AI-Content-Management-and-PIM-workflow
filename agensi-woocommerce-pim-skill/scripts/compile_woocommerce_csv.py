@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-compile_woocommerce_csv.py — Generic WooCommerce Parent-Child CSV Compiler (V4).
+compile_woocommerce_csv.py — Generic WooCommerce Parent-Child CSV Compiler (V4.4).
 
 Reads one or more QA-validated Parent Product JSON files, compiles their LONG + SHORT HTML
 (via build_product_pack.py), and exports a clean WooCommerce import CSV containing:
   - 1 Parent row (Type=variable) with full HTML descriptions, aggregated attribute values, tags, and categories
   - N Child rows (Type=variation) generated strictly from `paired_variants` (zero blind Cartesian expansion),
     linked to the parent via the `Parent` column with deterministic unique SKUs, individual prices, and stock.
-  - Or 1 Simple row (Type=simple) if `paired_variants` is absent or has a single non-variant entry with Type=simple.
+  - Or 1 Simple row (Type=simple) if `paired_variants` is absent or has Type=simple (preserving Attributes 1-5).
 
-Optional features:
-  - `--taxonomy-csv`: checks every product's `Categories` against an existing store taxonomy CSV so
-    WooCommerce reuses exact category paths without creating duplicates.
-  - Guarantees 100% unique SKUs across the exported catalog.
+Security & Reliability (V4.4):
+  - CSV Formula Injection (CWE-1236) neutralization on all non-HTML cells
+  - Collision-safe, path-traversal-safe pack slug resolution across nested brand directories
+  - Optional weight handling (never auto-forces Attribute 4 = Weight if omitted in JSON)
+  - Locale-aware price parsing (handles '499,99', '1 299.50', '550000')
+  - Explicit error if --taxonomy-csv path does not exist
+  - Guarantees 100% unique SKUs across the exported catalog
 
 Usage:
   python scripts/compile_woocommerce_csv.py --input "product-data/" --outdir "out/catalog" --output-csv "out/catalog/woocommerce-import.csv"
@@ -26,7 +29,7 @@ import re
 import sys
 import unicodedata
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List, Optional, Set
 
 if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -36,6 +39,10 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 import build_product_pack as bpp  # noqa: E402
 import theme_registry  # noqa: E402
+
+MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
+HTML_CSV_COLUMNS = {"Short description", "Description"}
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 WOOCOMMERCE_HEADERS = [
     "ID", "Type", "SKU", "Name", "Published",
@@ -58,6 +65,82 @@ def ascii_token(text: str) -> str:
 
 def slugify(text: str) -> str:
     return ascii_token(text).lower()
+
+
+def resolve_pack_slugs(json_files: List[Path]) -> Dict[Path, str]:
+    """
+    Assign deterministic, non-empty, collision-free, path-traversal-safe slugs for all input JSONs.
+    If two files in different folders share the same stem (e.g., brand-a/pro.json & brand-b/pro.json),
+    disambiguate with '<parent>-<stem>' (or numeric suffix if still colliding).
+    """
+    raw_counts: Dict[str, int] = {}
+    base_slugs: Dict[Path, str] = {}
+    for idx, jf in enumerate(json_files, 1):
+        s = slugify(jf.stem) or f"product-{idx}"
+        base_slugs[jf] = s
+        raw_counts[s] = raw_counts.get(s, 0) + 1
+
+    used: Set[str] = set()
+    resolved: Dict[Path, str] = {}
+    for idx, jf in enumerate(json_files, 1):
+        base = base_slugs[jf]
+        if raw_counts[base] > 1:
+            parent_tok = slugify(jf.parent.name)
+            candidate = f"{parent_tok}-{base}" if parent_tok else f"{base}-{idx}"
+        else:
+            candidate = base
+        final_slug = candidate
+        n = 2
+        while final_slug in used:
+            final_slug = f"{candidate}-{n}"
+            n += 1
+        final_slug = bpp.validate_safe_slug(final_slug)
+        used.add(final_slug)
+        resolved[jf] = final_slug
+    return resolved
+
+
+def sanitize_csv_cell(value: Any, column: str = "") -> str:
+    """Neutralize CSV/Excel DDE formula injection (CWE-1236) on non-HTML fields."""
+    s = str(value if value is not None else "")
+    if not s or column in HTML_CSV_COLUMNS:
+        return s
+    stripped = s.lstrip(" ")
+    if stripped and stripped[0] in FORMULA_PREFIXES:
+        return "'" + s
+    return s
+
+
+def sanitize_csv_row(row: Dict[str, str]) -> Dict[str, str]:
+    return {k: sanitize_csv_cell(v, column=k) for k, v in row.items()}
+
+
+def parse_price(raw_price: Any) -> str:
+    """Parse decimal prices cleanly across EN/FR formats ('499,99' -> '499.99', '1 299.50' -> '1299.50', '550000' -> '550000')."""
+    s = str(raw_price or "").replace("\xa0", "").replace(" ", "").strip()
+    if not s:
+        return ""
+    s = re.sub(r"[^\d.,]", "", s)
+    if not s:
+        return ""
+    if "," in s and "." in s:
+        if s.rfind(",") > s.rfind("."):
+            s = s.replace(".", "").replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    elif "," in s:
+        parts = s.split(",")
+        if len(parts) == 2 and len(parts[1]) in (1, 2):
+            s = f"{parts[0]}.{parts[1]}"
+        else:
+            s = "".join(parts)
+    elif s.count(".") > 1:
+        parts = s.split(".")
+        if len(parts[-1]) in (1, 2):
+            s = "".join(parts[:-1]) + "." + parts[-1]
+        else:
+            s = "".join(parts)
+    return s
 
 
 def load_taxonomy_set(taxonomy_csv: Path) -> Set[str]:
@@ -96,18 +179,25 @@ def compile_product_rows(
     cta_label: str,
     taxonomy_set: Set[str],
     taxonomy_warnings: List[str],
-    with_cta: bool | None = None,
-    theme: str | None = None,
-    accent_color: str | None = None,
+    with_cta: Optional[bool] = None,
+    theme: Optional[str] = None,
+    accent_color: Optional[str] = None,
+    pack_slug: Optional[str] = None,
 ) -> List[Dict[str, str]]:
+    if json_path.stat().st_size > MAX_FILE_BYTES:
+        raise ValueError(f"JSON file exceeds max allowed size ({MAX_FILE_BYTES} bytes): {json_path}")
     data = json.loads(json_path.read_text(encoding="utf-8"))
     group = bpp.detect_group(data)
-    brand, model, full_model = bpp.extract_brand_model(data)
-    slug = slugify(json_path.stem)
+    _, _, full_model = bpp.extract_brand_model(data)
+    slug = bpp.validate_safe_slug(pack_slug or slugify(json_path.stem) or "product")
 
-    # Compile HTML files (long + short only)
-    prod_out = outdir / slug
+    # Compile HTML files (long + short only) with containment check
+    outdir_resolved = outdir.resolve()
+    prod_out = (outdir_resolved / slug).resolve()
+    if outdir_resolved not in prod_out.parents:
+        raise ValueError(f"Unsafe pack output directory escapes outdir: {prod_out}")
     prod_out.mkdir(parents=True, exist_ok=True)
+
     short_html = bpp.build_short_html(data, store_name=store_name)
     long_html = bpp.build_long_html(
         data,
@@ -136,20 +226,26 @@ def compile_product_rows(
             if cat_entry not in taxonomy_set:
                 taxonomy_warnings.append(f"[{parent_sku}] Category '{cat_entry}' not found in taxonomy CSV.")
 
-    # Weight normalization (Attribute 4)
-    weight_raw = (
-        data.get("key_specifications", {}).get("weight")
-        or data.get("key_specifications", {}).get("weight_kg")
-        or woo.get("Attribute 4 value(s)", "")
-    )
-    weight_kg = bpp.convert_weight_to_kg(str(weight_raw), group=group) if weight_raw else ""
+    # Optional Attribute 4 (Weight / Poids or Processor / Processeur): never auto-forced when omitted
+    a1_name = str(woo.get("Attribute 1 name") or "Color").strip()
+    a2_name = str(woo.get("Attribute 2 name") or "").strip()
+    a3_name = str(woo.get("Attribute 3 name") or "").strip()
+    a4_name = str(woo.get("Attribute 4 name") or "").strip()
+    a4_raw = str(woo.get("Attribute 4 value(s)", "")).strip()
+    if a4_name in ("Weight", "Poids"):
+        weight_source = (
+            a4_raw
+            or str(data.get("key_specifications", {}).get("weight") or "").strip()
+            or str(data.get("key_specifications", {}).get("weight_kg") or "").strip()
+        )
+        normalized_kg = bpp.convert_weight_to_kg(weight_source, group=group) if weight_source else ""
+        a4_val = normalized_kg or ("" if weight_source.lower() in ("n/a", "na", "tbd", "none", "null") else weight_source)
+        if not a4_val:
+            a4_name = ""
+    else:
+        a4_val = a4_raw
 
-    a1_name = woo.get("Attribute 1 name") or "Color"
-    a2_name = woo.get("Attribute 2 name") or ""
-    a3_name = woo.get("Attribute 3 name") or ""
-    a4_name = woo.get("Attribute 4 name") or ("Weight" if weight_kg else "")
-    a4_val = weight_kg if a4_name in ("Weight", "Poids") and weight_kg else str(woo.get("Attribute 4 value(s)", "")).strip()
-    a5_name = woo.get("Attribute 5 name") or ""
+    a5_name = str(woo.get("Attribute 5 name") or "").strip()
     a5_val = str(woo.get("Attribute 5 value(s)", "")).strip()
 
     paired = data.get("paired_variants") or []
@@ -193,24 +289,24 @@ def compile_product_rows(
             "Attribute 3 default": rams[0] if rams else "",
             "Attribute 3 visible": "1" if rams else "",
             "Attribute 3 global": "1" if rams else "",
-            "Attribute 4 name": a4_name,
+            "Attribute 4 name": a4_name if a4_val else "",
             "Attribute 4 value(s)": a4_val,
             "Attribute 4 default": a4_val,
-            "Attribute 4 visible": "1" if a4_name else "",
-            "Attribute 4 global": "1" if a4_name else "",
-            "Attribute 5 name": a5_name,
+            "Attribute 4 visible": "1" if (a4_name and a4_val) else "",
+            "Attribute 4 global": "1" if (a4_name and a4_val) else "",
+            "Attribute 5 name": a5_name if a5_val else "",
             "Attribute 5 value(s)": a5_val,
             "Attribute 5 default": a5_val,
-            "Attribute 5 visible": "1" if a5_name else "",
-            "Attribute 5 global": "1" if a5_name else "",
+            "Attribute 5 visible": "1" if (a5_name and a5_val) else "",
+            "Attribute 5 global": "1" if (a5_name and a5_val) else "",
         })
-        rows.append(parent_row)
+        rows.append(sanitize_csv_row(parent_row))
 
         for pv in paired:
             v_color = str(pv.get("color") or pv.get("color_fr") or pv.get("color_en") or "").strip()
             v_storage = str(pv.get("storage") or pv.get("rom") or "").strip()
             v_ram = str(pv.get("ram") or "").strip()
-            v_price = re.sub(r"[^\d.]", "", str(pv.get("price") or woo.get("Regular price") or ""))
+            v_price = parse_price(pv.get("price") or woo.get("Regular price") or "")
             v_stock = str(pv.get("stock") or woo.get("Stock") or "10").strip()
 
             suffix = str(pv.get("sku_suffix", "")).strip()
@@ -246,17 +342,21 @@ def compile_product_rows(
                 "Attribute 3 value(s)": v_ram,
                 "Attribute 3 visible": "1" if v_ram else "",
                 "Attribute 3 global": "1" if v_ram else "",
-                "Attribute 4 name": a4_name,
+                "Attribute 4 name": a4_name if a4_val else "",
                 "Attribute 4 value(s)": a4_val,
-                "Attribute 4 visible": "1" if a4_name else "",
-                "Attribute 4 global": "1" if a4_name else "",
-                "Attribute 5 name": a5_name,
+                "Attribute 4 visible": "1" if (a4_name and a4_val) else "",
+                "Attribute 4 global": "1" if (a4_name and a4_val) else "",
+                "Attribute 5 name": a5_name if a5_val else "",
                 "Attribute 5 value(s)": a5_val,
-                "Attribute 5 visible": "1" if a5_name else "",
-                "Attribute 5 global": "1" if a5_name else "",
+                "Attribute 5 visible": "1" if (a5_name and a5_val) else "",
+                "Attribute 5 global": "1" if (a5_name and a5_val) else "",
             })
-            rows.append(child_row)
+            rows.append(sanitize_csv_row(child_row))
     else:
+        a1_val = str(woo.get("Attribute 1 value(s)", "")).replace("|", ",").strip()
+        a2_val = str(woo.get("Attribute 2 value(s)", "")).replace("|", ",").strip()
+        a3_val = str(woo.get("Attribute 3 value(s)", "")).replace("|", ",").strip()
+
         simple_row = {h: "" for h in WOOCOMMERCE_HEADERS}
         simple_row.update({
             "ID": str(woo.get("ID", "")).strip(),
@@ -269,27 +369,42 @@ def compile_product_rows(
             "Description": bpp.clean_html_for_csv(long_html),
             "In stock?": "1",
             "Stock": str(woo.get("Stock", "10")),
-            "Regular price": re.sub(r"[^\d.]", "", str(woo.get("Regular price", ""))),
+            "Regular price": parse_price(woo.get("Regular price", "")),
             "Categories": categories,
             "Tags": normalize_tags(woo.get("Tags", "")),
-            "Attribute 1 name": a1_name,
-            "Attribute 1 value(s)": str(woo.get("Attribute 1 value(s)", "")).replace("|", ",").strip(),
+            "Attribute 1 name": a1_name if a1_val else "",
+            "Attribute 1 value(s)": a1_val,
             "Attribute 1 default": str(woo.get("Attribute 1 default", "")).strip(),
-            "Attribute 1 visible": "1" if a1_name else "",
-            "Attribute 1 global": "1" if a1_name else "",
-            "Attribute 4 name": a4_name,
+            "Attribute 1 visible": "1" if (a1_name and a1_val) else "",
+            "Attribute 1 global": "1" if (a1_name and a1_val) else "",
+            "Attribute 2 name": a2_name if a2_val else "",
+            "Attribute 2 value(s)": a2_val,
+            "Attribute 2 default": str(woo.get("Attribute 2 default", "")).strip(),
+            "Attribute 2 visible": "1" if (a2_name and a2_val) else "",
+            "Attribute 2 global": "1" if (a2_name and a2_val) else "",
+            "Attribute 3 name": a3_name if a3_val else "",
+            "Attribute 3 value(s)": a3_val,
+            "Attribute 3 default": str(woo.get("Attribute 3 default", "")).strip(),
+            "Attribute 3 visible": "1" if (a3_name and a3_val) else "",
+            "Attribute 3 global": "1" if (a3_name and a3_val) else "",
+            "Attribute 4 name": a4_name if a4_val else "",
             "Attribute 4 value(s)": a4_val,
             "Attribute 4 default": a4_val,
-            "Attribute 4 visible": "1" if a4_name else "",
-            "Attribute 4 global": "1" if a4_name else "",
+            "Attribute 4 visible": "1" if (a4_name and a4_val) else "",
+            "Attribute 4 global": "1" if (a4_name and a4_val) else "",
+            "Attribute 5 name": a5_name if a5_val else "",
+            "Attribute 5 value(s)": a5_val,
+            "Attribute 5 default": a5_val,
+            "Attribute 5 visible": "1" if (a5_name and a5_val) else "",
+            "Attribute 5 global": "1" if (a5_name and a5_val) else "",
         })
-        rows.append(simple_row)
+        rows.append(sanitize_csv_row(simple_row))
 
     return rows
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compile Parent JSONs into HTML + WooCommerce Parent-Child CSV (V4).")
+    parser = argparse.ArgumentParser(description="Compile Parent JSONs into HTML + WooCommerce Parent-Child CSV (V4.4).")
     parser.add_argument("--input", required=True, help="Parent JSON file or directory of Parent JSON files.")
     parser.add_argument("--outdir", required=True, help="Output directory for compiled HTML packs.")
     parser.add_argument("--output-csv", required=True, help="Output path for consolidated WooCommerce CSV.")
@@ -317,9 +432,16 @@ def main() -> None:
         print("[ERROR] No JSON files found.")
         sys.exit(1)
 
-    taxonomy_set = load_taxonomy_set(Path(args.taxonomy_csv)) if args.taxonomy_csv and Path(args.taxonomy_csv).is_file() else set()
+    taxonomy_set: Set[str] = set()
+    if args.taxonomy_csv:
+        tax_path = Path(args.taxonomy_csv)
+        if not tax_path.is_file():
+            print(f"[ERROR] Taxonomy CSV not found: {tax_path}")
+            sys.exit(2)
+        taxonomy_set = load_taxonomy_set(tax_path)
     taxonomy_warnings: List[str] = []
 
+    pack_slugs = resolve_pack_slugs(json_files)
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     all_rows: List[Dict[str, str]] = []
@@ -337,6 +459,7 @@ def main() -> None:
                 with_cta=cta_override,
                 theme=args.theme,
                 accent_color=args.accent_color,
+                pack_slug=pack_slugs[jf],
             )
         )
 

@@ -83,9 +83,14 @@ FORBIDDEN_HYPERBOLES_FR = [
 ]
 
 
-def detect_language(text: str, explicit_lang: str = "auto") -> str:
+def detect_language(text: str, explicit_lang: str = "auto", meta_lang: str = "") -> str:
     if explicit_lang in ("en", "fr"):
         return explicit_lang
+    ml = str(meta_lang or "").strip().lower()
+    if ml.startswith("fr"):
+        return "fr"
+    if ml.startswith("en"):
+        return "en"
     low = text.lower()
     fr_markers = len(re.findall(r"\b(le|la|les|des|une|pour|avec|dans|est|sont|votre|cet|cette)\b", low))
     en_markers = len(re.findall(r"\b(the|and|with|for|this|that|your|from|are|is|into)\b", low))
@@ -120,6 +125,8 @@ def analyze_json(
     min_words: int | None = None,
     max_words: int | None = None,
 ) -> Dict[str, Any]:
+    if os.path.getsize(file_path) > 10 * 1024 * 1024:
+        return {"file": file_path, "pass": False, "failures": ["File exceeds 10 MB safety limit."]}
     with open(file_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
@@ -158,7 +165,8 @@ def analyze_json(
                     text_parts.append(p)
 
     full_text = " ".join(text_parts)
-    lang = detect_language(full_text, lang_opt)
+    meta_lang = str((data.get("generation_metadata") or {}).get("language", "")).strip()
+    lang = detect_language(full_text, lang_opt, meta_lang=meta_lang)
     sentences = split_sentences(full_text)
     total_sentences = len(sentences)
     total_words = sum(count_words(s) for s in sentences)

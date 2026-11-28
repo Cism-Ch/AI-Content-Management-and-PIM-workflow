@@ -10,11 +10,14 @@ Usage:
 """
 
 import argparse
-import glob
 import json
 import os
 import re
 import sys
+import tempfile
+from pathlib import Path
+
+MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -113,10 +116,12 @@ def get_editorial_text(data: dict) -> str:
 
 
 def collect_json_files(products_dir: str):
-    if os.path.isfile(products_dir):
-        return [products_dir]
-    pattern = os.path.join(products_dir, "**", "*.json")
-    return sorted(p for p in glob.glob(pattern, recursive=True) if not os.path.basename(p).startswith("hyp_"))
+    p = Path(products_dir)
+    if p.is_file():
+        return [str(p)]
+    if not p.is_dir():
+        return []
+    return sorted(str(fp) for fp in p.rglob("*.json") if fp.is_file() and not fp.name.startswith("hyp_"))
 
 
 def rewrite_text(text: str) -> str:
@@ -161,6 +166,8 @@ def run_detect(args) -> None:
 
     for fp in json_files:
         try:
+            if os.path.getsize(fp) > MAX_FILE_BYTES:
+                continue
             with open(fp, "r", encoding="utf-8") as f:
                 data = json.load(f)
         except Exception:
@@ -216,13 +223,23 @@ def run_rewrite(args) -> None:
     modified = 0
     for fp in json_files:
         try:
+            if os.path.getsize(fp) > MAX_FILE_BYTES:
+                continue
             with open(fp, "r", encoding="utf-8") as f:
                 data = json.load(f)
         except Exception:
             continue
         if rewrite_dict(data) > 0:
-            with open(fp, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
+            target = Path(fp)
+            fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=str(target.parent))
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2, ensure_ascii=False)
+                os.replace(tmp_name, target)
+            except Exception:
+                if os.path.exists(tmp_name):
+                    os.unlink(tmp_name)
+                raise
             modified += 1
     print(f"[OK] Neutralized hyperboles in {modified}/{len(json_files)} JSON file(s).")
 

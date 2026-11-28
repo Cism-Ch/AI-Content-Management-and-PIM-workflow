@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-build_product_pack.py — Generic Theme-Aware HTML Builder (LONG + SHORT only) from Parent Product JSON (V4.2).
+build_product_pack.py — Generic Theme-Aware HTML Builder (LONG + SHORT only) from Parent Product JSON (V4.4).
 
 Compiles a validated Parent Product JSON into:
   - short-<slug>.html (WooCommerce short description + SEO metadata comments)
   - long-<slug>.html  (WooCommerce long description with embedded full specs table + themed inline CSS)
 
-Features:
+Features & Security Hardening (V4.4):
   - 4 built-in WooCommerce-safe themes (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`)
   - Custom brand hex accent color (`--accent-color "#RRGGBB"`) with automatic WCAG contrast adjustment
   - Persistent user defaults loaded automatically from `reference/theme_config.json`
   - Bottom CTA buttons OFF by default (opt-in via `--with-cta` or `theme_config.json`)
+  - Strict HTML escaping on all JSON text/attribute values, strict URL scheme validation (http/https only),
+    CSS width validation, HTML comment breakout protection, and path traversal protection on `--modele`
+  - Optional unit-aware weight normalization (never guesses unitless numbers or corrupts multi-unit weights)
   - No separate specs-*.html file is generated (specifications are embedded inside long-*.html)
 
 Usage:
@@ -20,11 +23,13 @@ Usage:
 """
 
 import argparse
+import html as html_lib
 import json
 import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote_plus, urlparse
 
 if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -34,6 +39,10 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REFERENCE_HTML_DIR = SCRIPT_DIR.parent / "reference" / "html"
 sys.path.insert(0, str(SCRIPT_DIR))
 import theme_registry  # noqa: E402
+
+MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
+SAFE_SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
+SAFE_WIDTH_RE = re.compile(r"^\d{1,3}(?:\.\d+)?%$")
 
 DEFAULT_DISCLAIMER_EN = (
     "Specifications Disclaimer: Technical specifications and product visuals are provided for informational "
@@ -50,6 +59,51 @@ DEFAULT_DISCLAIMER_FR = (
 )
 
 
+def esc_text(value: Any) -> str:
+    """Escape text for safe HTML element bodies (&, <, >) while preserving natural apostrophes."""
+    return html_lib.escape(str(value if value is not None else ""), quote=False)
+
+
+def esc_attr(value: Any) -> str:
+    """Escape text for safe HTML attribute values (&, <, >, ", ')."""
+    return html_lib.escape(str(value if value is not None else ""), quote=True)
+
+
+def esc_comment(value: Any) -> str:
+    """Prevent HTML comment breakout (--> or <!--) and escape angle brackets inside metadata comments."""
+    s = str(value if value is not None else "").replace("\r", " ").replace("\n", " ")
+    s = s.replace("<!--", "").replace("-->", "").replace("--", "- -")
+    return html_lib.escape(s, quote=False).strip()
+
+
+def sanitize_url(url: Any, allow_hash: bool = False, fallback: str = "#") -> str:
+    """Allow only safe http(s) URLs (or '#' when allow_hash=True) and escape for href attributes."""
+    raw = str(url or "").strip()
+    if allow_hash and raw == "#":
+        return "#"
+    if not raw or any(ch in raw for ch in ('"', "'", "<", ">", " ", "\t", "\r", "\n")):
+        return fallback
+    if any(ord(ch) < 32 for ch in raw):
+        return fallback
+    try:
+        parsed = urlparse(raw)
+    except ValueError:
+        return fallback
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or "." not in parsed.netloc:
+        return fallback
+    return esc_attr(raw)
+
+
+def validate_safe_slug(raw_slug: str) -> str:
+    """Reject path traversal characters and enforce a safe filename slug."""
+    s = str(raw_slug or "").strip()
+    if not s or not SAFE_SLUG_RE.match(s) or ".." in s:
+        raise ValueError(
+            f"Unsafe or invalid product slug '{raw_slug}'. Allowed characters: letters, digits, '-' and '_' (no paths)."
+        )
+    return s
+
+
 def sanitize_value(value: Any, lang: str = "en") -> str:
     raw = str(value).strip() if value is not None else ""
     if raw.upper() in {"", "N/A", "NA", "N/D", "NONE", "NULL", "TBD", "UNKNOWN", "NON DISPONIBLE", "INCONNU"}:
@@ -58,23 +112,40 @@ def sanitize_value(value: Any, lang: str = "en") -> str:
 
 
 def convert_weight_to_kg(weight_str: str, group: str = "tech") -> str:
+    """
+    Optional, strictly unit-aware weight converter.
+    - Returns "" when weight is empty, placeholder, composite/multi-unit (e.g. '11 kg / 28 kg'),
+      or lacks an explicit unit (never guesses unitless numbers to avoid corrupting laptops/appliances).
+    - Converts explicit kg, g, lb/lbs, and oz values (> 0) cleanly into 'X.XXX kg'.
+    """
     if not weight_str:
         return ""
     clean = str(weight_str).lower().replace("\xa0", " ").strip()
-    if any(tok in clean for tok in ("n/a", "not applicable", "non applicable", "none")):
+    if any(
+        tok in clean
+        for tok in ("n/a", "not applicable", "non applicable", "none", "not specified", "non communiqué", "non communique")
+    ):
         return ""
-    m = re.search(r"(\d+(?:[.,]\d+)?)", clean)
-    if not m:
-        return weight_str
-    val = float(m.group(1).replace(",", "."))
-    if re.search(r"\b(kg|kilo|kilogram|kilograms|kilogramme|kilogrammes)\b", clean):
+    # Do not mangle multi-unit / composite weights (e.g. split AC indoor/outdoor or range)
+    if "/" in clean or "+" in clean:
+        return ""
+    nums = re.findall(r"-?\d+(?:[.,]\d+)?", clean)
+    if len(nums) != 1:
+        return ""
+    val = float(nums[0].replace(",", "."))
+    if val <= 0:
+        return ""
+
+    if re.search(r"(?:\d|\s)(kg|kilo|kilogram|kilograms|kilogramme|kilogrammes)\b", clean):
         kg = val
-    elif re.search(r"\b(g|gr|gram|grams|gramme|grammes)\b", clean) or (clean.endswith("g") and not clean.endswith("kg")):
+    elif re.search(r"(?:\d|\s)(g|gr|gram|grams|gramme|grammes)\b", clean) or (clean.endswith("g") and not clean.endswith("kg")):
         kg = val / 1000.0
-    elif group == "tech":
-        kg = val / 1000.0 if val >= 2.0 else val
+    elif re.search(r"(?:\d|\s)(lb|lbs|pound|pounds)\b", clean):
+        kg = val * 0.45359237
+    elif re.search(r"(?:\d|\s)(oz|ounce|ounces)\b", clean):
+        kg = val * 0.028349523125
     else:
-        kg = val / 1000.0 if val >= 1000.0 else val
+        return ""
     return f"{kg:.3f}".rstrip("0").rstrip(".") + " kg"
 
 
@@ -105,10 +176,10 @@ def extract_brand_model(data: Dict[str, Any]) -> Tuple[str, str, str]:
     return brand, model, full_model
 
 
-def clean_html_for_csv(html: str) -> str:
-    html = re.sub(r"<!--.*?-->", "", html, flags=re.DOTALL)
-    html = html.replace("\n", " ").replace("\r", " ").replace("\t", " ")
-    return re.sub(r"\s+", " ", html).strip()
+def clean_html_for_csv(html_content: str) -> str:
+    html_content = re.sub(r"<!--.*?-->", "", html_content, flags=re.DOTALL)
+    html_content = html_content.replace("\n", " ").replace("\r", " ").replace("\t", " ")
+    return re.sub(r"\s+", " ", html_content).strip()
 
 
 def resolve_seo(data: Dict[str, Any], store_name: str, lang: str) -> Tuple[str, str, str, List[str]]:
@@ -155,9 +226,9 @@ def build_short_html(data: Dict[str, Any], store_name: str = "") -> str:
         else:
             hook = f"{full_model} : Key Highlights" if lang == "en" else f"{full_model} : Points Clés"
 
-    lines = [f"<p><strong>{hook}</strong></p>"]
+    lines = [f"<p><strong>{esc_text(hook)}</strong></p>"]
     if teaser:
-        lines.append(f"<p>{teaser}</p>")
+        lines.append(f"<p>{esc_text(teaser)}</p>")
 
     if features:
         ul_lines = ["<ul>"]
@@ -167,51 +238,57 @@ def build_short_html(data: Dict[str, Any], store_name: str = "") -> str:
                 f_ben = str(feat.get("benefice") or feat.get("benefit") or "").strip()
                 if f_name and f_ben:
                     suffix = "" if f_ben.endswith(".") else "."
-                    ul_lines.append(f"  <li><strong>{f_name} :</strong> {f_ben}{suffix}</li>")
+                    ul_lines.append(f"  <li><strong>{esc_text(f_name)} :</strong> {esc_text(f_ben)}{suffix}</li>")
                 elif f_name:
-                    ul_lines.append(f"  <li><strong>{f_name}</strong></li>")
+                    ul_lines.append(f"  <li><strong>{esc_text(f_name)}</strong></li>")
             elif isinstance(feat, str) and feat.strip():
-                ul_lines.append(f"  <li>{feat.strip()}</li>")
+                ul_lines.append(f"  <li>{esc_text(feat.strip())}</li>")
         ul_lines.append("</ul>")
         lines.append("\n".join(ul_lines))
 
     slogan = str(sd.get("slogan_final", "")).strip()
     if slogan:
-        lines.append(f"<p><em>{slogan}</em></p>")
+        lines.append(f"<p><em>{esc_text(slogan)}</em></p>")
 
     seo_title, meta_desc, focus_kw, lsi_kws = resolve_seo(data, store_name, lang)
     sd_seo = sd.get("seo", {}) or {}
-    short_title = str(sd_seo.get("meta_title") or seo_title).strip()
-    short_desc = str(sd_seo.get("meta_description") or meta_desc).strip()
+    short_title = esc_comment(sd_seo.get("meta_title") or seo_title)
+    short_desc = esc_comment(sd_seo.get("meta_description") or meta_desc)
 
     lines.append(f"<!-- AIOSEO METADATA:\nSEO Title: {short_title}\nMeta Description: {short_desc}\n-->")
     if lsi_kws:
-        lines.append(f"<!-- KEYWORDS:\nFocus Keyword: {focus_kw}\nLSI Keywords: {', '.join(lsi_kws)}\n-->")
+        safe_lsi = ", ".join(esc_comment(k) for k in lsi_kws)
+        lines.append(f"<!-- KEYWORDS:\nFocus Keyword: {esc_comment(focus_kw)}\nLSI Keywords: {safe_lsi}\n-->")
 
     return "\n\n".join(lines) + "\n"
 
 
 def render_experience_box(box: Dict[str, Any], energy_label: str, energy_rating: str, show_energy: bool, t: Dict[str, str]) -> str:
-    box_title = str(box.get("box_title", "")).strip()
+    box_title = esc_text(str(box.get("box_title", "")).strip())
     items = box.get("items", []) or []
     mode = t["box_mode"]
+    e_label = esc_text(energy_label)
+    e_rating = esc_text(energy_rating)
 
     energy_block = ""
-    if show_energy and energy_rating:
+    if show_energy and e_rating:
         if mode == "light-grid":
-            energy_block = f'\n    <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid {t["border_light"]}; font-size: 12px; color: {t["text_muted"]};">{energy_label} : <strong style="color: {t["text_main"]};">{energy_rating}</strong></div>'
+            energy_block = f'\n    <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid {t["border_light"]}; font-size: 12px; color: {t["text_muted"]};">{e_label} : <strong style="color: {t["text_main"]};">{e_rating}</strong></div>'
         elif mode == "tinted-grid":
-            energy_block = f'\n    <div style="margin-top: 16px; padding-top: 10px; border-top: 1px dashed {t["accent_soft_border"]}; font-size: 12px; color: {t["accent_text"]};">{energy_label} : <strong>{energy_rating}</strong></div>'
+            energy_block = f'\n    <div style="margin-top: 16px; padding-top: 10px; border-top: 1px dashed {t["accent_soft_border"]}; font-size: 12px; color: {t["accent_text"]};">{e_label} : <strong>{e_rating}</strong></div>'
         elif mode == "dark-grid":
-            energy_block = f'\n    <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid #27272a; font-size: 12px; color: #a1a1aa;">{energy_label} : <strong style="color: {t["accent"]};">{energy_rating}</strong></div>'
+            energy_block = f'\n    <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid #27272a; font-size: 12px; color: #a1a1aa;">{e_label} : <strong style="color: {t["accent"]};">{e_rating}</strong></div>'
         else:
-            energy_block = f'\n    <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(255,255,255,0.18); font-size: 0.92em; font-weight: 700; color: {t["accent"]};">{energy_label} : <span style="color: #ffffff;">{energy_rating}</span></div>'
+            energy_block = f'\n    <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(255,255,255,0.18); font-size: 0.92em; font-weight: 700; color: {t["accent"]};">{e_label} : <span style="color: #ffffff;">{e_rating}</span></div>'
 
     li_html: List[str] = []
     for item in items:
-        feat = str(item.get("feature", "")).strip()
-        ben = str(item.get("benefice") or item.get("benefit") or "").strip()
-        suffix = "" if ben.endswith(".") else "."
+        if not isinstance(item, dict):
+            continue
+        feat = esc_text(str(item.get("feature", "")).strip())
+        raw_ben = str(item.get("benefice") or item.get("benefit") or "").strip()
+        ben = esc_text(raw_ben)
+        suffix = "" if raw_ben.endswith(".") else "."
         if mode == "light-grid":
             li_html.append(
                 f'      <li style="list-style: none !important; padding-left: 14px; border-left: 2px solid {t["accent"]}; font-size: 14px; color: {t["text_body"]};"><strong style="display: block; color: {t["text_main"]}; font-weight: 600; margin-bottom: 2px;">{feat}</strong>{ben}{suffix}</li>'
@@ -273,7 +350,7 @@ def render_editorial_sections(sections: List[Dict[str, Any]], t: Dict[str, str])
     for idx, sec in enumerate(sections):
         if not isinstance(sec, dict):
             continue
-        title = str(sec.get("h2_title", "")).strip()
+        title = esc_text(str(sec.get("h2_title", "")).strip())
         if title:
             if t["h2_mode"] == "underline":
                 blocks.append(
@@ -291,7 +368,7 @@ def render_editorial_sections(sections: List[Dict[str, Any]], t: Dict[str, str])
                 )
         for p in sec.get("paragraphs", []):
             if isinstance(p, str) and p.strip():
-                blocks.append(f'  <p style="{body_p_style}">{p.strip()}</p>')
+                blocks.append(f'  <p style="{body_p_style}">{esc_text(p.strip())}</p>')
     return "\n\n".join(blocks)
 
 
@@ -313,12 +390,19 @@ def render_specs_table_html(specs_obj: Dict[str, Any], group: str, lang: str, t:
         return ""
 
     if group == "appliance":
-        col_widths = specs_obj.get("column_widths", ["30%", "30%", "40%"])
+        default_widths = ["30%", "30%", "40%"]
         default_headers = ["Catégorie", "Caractéristique", "Détails"] if lang == "fr" else ["Category", "Feature", "Details"]
     else:
-        col_widths = specs_obj.get("column_widths", ["22%", "28%", "50%"])
+        default_widths = ["22%", "28%", "50%"]
         default_headers = ["Spécifications", "Caractéristique", "Détails"] if lang == "fr" else ["Specifications", "Feature", "Details"]
-    col_headers = specs_obj.get("column_headers", default_headers)
+
+    raw_widths = specs_obj.get("column_widths", default_widths)
+    col_widths = [
+        str(w).strip() if SAFE_WIDTH_RE.match(str(w).strip()) else dw
+        for w, dw in zip(raw_widths if isinstance(raw_widths, list) else default_widths, default_widths)
+    ]
+    raw_headers = specs_obj.get("column_headers", default_headers)
+    col_headers = raw_headers if isinstance(raw_headers, list) and len(raw_headers) == 3 else default_headers
 
     sec_border = (
         "2px solid #cbd5e1"
@@ -334,21 +418,25 @@ def render_specs_table_html(specs_obj: Dict[str, Any], group: str, lang: str, t:
     ]
     for hdr, width in zip(col_headers, col_widths):
         out.append(
-            f'                <th style="background-color: {t["table_head_bg"]}; color: {t["table_head_fg"]}; padding: 12px 14px; text-align: left; font-weight: 600; font-size: 13px; width: {width}; overflow-wrap: break-word; word-wrap: break-word;">{hdr}</th>'
+            f'                <th style="background-color: {t["table_head_bg"]}; color: {t["table_head_fg"]}; padding: 12px 14px; text-align: left; font-weight: 600; font-size: 13px; width: {width}; overflow-wrap: break-word; word-wrap: break-word;">{esc_text(hdr)}</th>'
         )
     out.extend(["            </tr>", "        </thead>", "        <tbody>"])
 
     total_sec = len(sections)
     for sec_idx, sec in enumerate(sections):
-        sec_name = str(sec.get("name", "")).strip()
+        if not isinstance(sec, dict):
+            continue
+        sec_name = esc_text(str(sec.get("name", "")).strip())
         rows = sec.get("rows", [])
         if not rows:
             continue
         rowspan = len(rows)
         border_top = f" border-top: {sec_border};" if sec_idx > 0 else ""
         for r_idx, row in enumerate(rows):
-            label = str(row.get("label", "")).strip()
-            val = sanitize_value(row.get("valeur") if "valeur" in row else row.get("value", ""), lang)
+            if not isinstance(row, dict):
+                continue
+            label = esc_text(str(row.get("label", "")).strip())
+            val = esc_text(sanitize_value(row.get("valeur") if "valeur" in row else row.get("value", ""), lang))
             bg = "#ffffff" if r_idx % 2 == 0 else t["row_alt"]
             is_last = (sec_idx == total_sec - 1) and (r_idx == rowspan - 1)
             border_bottom = "" if is_last else f" border-bottom: 1px solid {t['border_light']};"
@@ -371,7 +459,7 @@ def render_specs_table_html(specs_obj: Dict[str, Any], group: str, lang: str, t:
 
 
 def _collect_sources(data: Dict[str, Any], full_specs: Dict[str, Any], brand: str, full_model: str, lang: str) -> List[Dict[str, str]]:
-    candidates = []
+    candidates: List[Dict[str, str]] = []
     for src_list in (
         full_specs.get("footer", {}).get("sources", []) if isinstance(full_specs, dict) else [],
         data.get("sources", []),
@@ -379,12 +467,12 @@ def _collect_sources(data: Dict[str, Any], full_specs: Dict[str, Any], brand: st
     ):
         for s in src_list or []:
             if isinstance(s, dict):
-                url = str(s.get("url", "")).strip()
+                safe_url = sanitize_url(s.get("url", ""), allow_hash=False, fallback="")
                 name = str(s.get("name", "")).strip()
-                if url.startswith(("http://", "https://")) and not any(url == c["url"] for c in candidates):
-                    candidates.append({"name": name or "Source", "url": url})
+                if safe_url and not any(safe_url == c["url"] for c in candidates):
+                    candidates.append({"name": name or "Source", "url": safe_url})
 
-    q_model = re.sub(r"\s+", "+", full_model.strip())
+    q_model = quote_plus(full_model.strip())
     fallbacks = [
         {"name": f"{brand} Official Store", "url": f"https://www.google.com/search?q={q_model}+official"},
         {"name": "Recherche Générique" if lang == "fr" else "Generic Web Search", "url": f"https://www.google.com/search?q={q_model}"},
@@ -466,16 +554,16 @@ def build_long_html(
 
     specs_header_html = (
         f'    <div style="margin-bottom: 18px; border-bottom: 1px solid {t["border_light"]}; padding-bottom: 12px;">\n'
-        f'      <h2 style="font-size: clamp(1.25em, 3vw, 1.65em); font-weight: 700; margin: 0 0 6px 0; letter-spacing: -0.015em; color: {t["text_main"]};">{specs_title}</h2>'
+        f'      <h2 style="font-size: clamp(1.25em, 3vw, 1.65em); font-weight: 700; margin: 0 0 6px 0; letter-spacing: -0.015em; color: {t["text_main"]};">{esc_text(specs_title)}</h2>'
     )
     if specs_subtitle:
-        specs_header_html += f'\n      <p style="font-size: 0.92em; color: {t["text_muted"]}; line-height: 1.5; max-width: 800px; margin: 0;">{specs_subtitle}</p>'
+        specs_header_html += f'\n      <p style="font-size: 0.92em; color: {t["text_muted"]}; line-height: 1.5; max-width: 800px; margin: 0;">{esc_text(specs_subtitle)}</p>'
     specs_header_html += "\n    </div>"
 
     # Sources & disclaimer
     sources = _collect_sources(data, full_specs_meta if isinstance(full_specs_meta, dict) else specs_obj, brand, full_model, lang)
     sources_links = " &bull;\n      ".join(
-        f'<a href="{s["url"]}" style="color: {t["accent_text"]}; text-decoration: none; margin: 0 8px;">{s["name"]}</a>'
+        f'<a href="{s["url"]}" rel="noopener noreferrer" style="color: {t["accent_text"]}; text-decoration: none; margin: 0 8px;">{esc_text(s["name"])}</a>'
         for s in sources
     )
     sources_label = "Sources & Crédibilité" if lang == "fr" else "Sources & Verification"
@@ -489,10 +577,10 @@ def build_long_html(
 
     sources_footer_html = (
         f'    <div style="font-size: 0.8em; color: {t["text_muted"]}; margin-top: 24px; text-align: center; border-top: 1px solid {t["border_light"]}; padding-top: 16px;">\n'
-        f'      <strong>{sources_label} :</strong>\n'
+        f'      <strong>{esc_text(sources_label)} :</strong>\n'
         f'      {sources_links}\n'
         f'      <br>\n'
-        f'      <span style="font-style: italic; display: block; margin-top: 8px;">{disclaimer}</span>\n'
+        f'      <span style="font-style: italic; display: block; margin-top: 8px;">{esc_text(disclaimer)}</span>\n'
         f'    </div>'
     )
 
@@ -500,10 +588,12 @@ def build_long_html(
     cta = ld.get("cta", {}) or {}
     cta_block_html = ""
     if cta_enabled:
-        cta_top_url = str(cta.get("top_link") or "#").strip()
-        cta_top_label = str(cta.get("top_label") or ("Remonter pour commander" if lang == "fr" else "Back to top to order")).strip()
-        cta_store_url = str(store_url or cta.get("store_link") or cta.get("boutiques_link") or "#").strip()
-        cta_store_label = str(cta_label or cta.get("store_label") or cta.get("boutiques_label") or ("Voir la boutique" if lang == "fr" else "Visit Official Store")).strip()
+        cta_top_url = sanitize_url(cta.get("top_link") or "#", allow_hash=True, fallback="#")
+        cta_top_label = esc_text(str(cta.get("top_label") or ("Remonter pour commander" if lang == "fr" else "Back to top to order")).strip())
+        cta_store_url = sanitize_url(store_url or cta.get("store_link") or cta.get("boutiques_link") or "#", allow_hash=True, fallback="#")
+        cta_store_label = esc_text(
+            str(cta_label or cta.get("store_label") or cta.get("boutiques_label") or ("Voir la boutique" if lang == "fr" else "Visit Official Store")).strip()
+        )
         cta_block_html = (
             '  <div class="product-cta-block" style="display: flex; gap: 14px; justify-content: center; margin: 28px 0; flex-wrap: wrap;">\n'
             f'    <a style="background-color: {t["accent"]}; color: {t["accent_on_bg"]} !important; padding: 14px 28px; text-decoration: none; border-radius: {t["cta_radius"]}; font-weight: 600; text-align: center; flex-grow: 1; max-width: 290px;" href="{cta_top_url}">{cta_top_label}</a>\n'
@@ -516,19 +606,19 @@ def build_long_html(
     replacements = {
         "<!-- STYLE_CONTAINER -->": style_container,
         "<!-- STYLE_H1 -->": style_h1,
-        "<!-- TITRE_H1 -->": str(ld.get("h1", full_model)).strip(),
+        "<!-- TITRE_H1 -->": esc_text(str(ld.get("h1", full_model)).strip()),
         "<!-- EXPERIENCE_BOX_BLOCK -->": box_html,
         "<!-- STYLE_INTRO_P -->": style_intro_p,
-        "<!-- INTRO_PARAGRAPHE -->": str(ld.get("intro_paragraph", "")).strip(),
+        "<!-- INTRO_PARAGRAPHE -->": esc_text(str(ld.get("intro_paragraph", "")).strip()),
         "<!-- EDITORIAL_SECTIONS -->": editorial_sections_html,
         "<!-- SPECS_HEADER_BLOCK -->": specs_header_html,
         "<!-- DYNAMIC_SPECS_TABLE -->": render_specs_table_html(specs_obj, group, lang, t),
         "<!-- SOURCES_FOOTER_BLOCK -->": sources_footer_html,
         "<!-- CTA_BLOCK -->": cta_block_html,
-        "<!-- SEO_TITLE -->": seo_title,
-        "<!-- SEO_META_DESC -->": meta_desc,
-        "<!-- SEO_FOCUS_KEYWORD -->": focus_kw,
-        "<!-- SEO_LSI_KEYWORDS -->": ", ".join(lsi_kws),
+        "<!-- SEO_TITLE -->": esc_comment(seo_title),
+        "<!-- SEO_META_DESC -->": esc_comment(meta_desc),
+        "<!-- SEO_FOCUS_KEYWORD -->": esc_comment(focus_kw),
+        "<!-- SEO_LSI_KEYWORDS -->": ", ".join(esc_comment(k) for k in lsi_kws),
     }
 
     for token, val in replacements.items():
@@ -549,10 +639,10 @@ def build_long_html(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compile Parent Product JSON into themed LONG + SHORT HTML (V4.2).")
+    parser = argparse.ArgumentParser(description="Compile Parent Product JSON into themed LONG + SHORT HTML (V4.4).")
     parser.add_argument("--data", required=True, help="Path to validated Parent Product JSON.")
     parser.add_argument("--outdir", required=True, help="Output directory for generated HTML files.")
-    parser.add_argument("--modele", required=True, help="Product slug (e.g., acme-x1-pro).")
+    parser.add_argument("--modele", required=True, help="Safe product slug (e.g., acme-x1-pro).")
     parser.add_argument("--store-name", default="", help="Optional store name fallback for SEO metadata.")
     parser.add_argument("--store-url", default="", help="Optional override for secondary CTA store URL.")
     parser.add_argument("--cta-label", default="", help="Optional override for secondary CTA label.")
@@ -563,10 +653,24 @@ def main() -> None:
     parser.add_argument("--theme-config", default=str(theme_registry.DEFAULT_CONFIG_PATH), help="Optional path to theme_config.json.")
     args = parser.parse_args()
 
+    try:
+        safe_modele = validate_safe_slug(args.modele)
+    except ValueError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    data_path = Path(args.data)
+    if not data_path.is_file():
+        print(f"[ERROR] Input JSON not found: {data_path}", file=sys.stderr)
+        sys.exit(2)
+    if data_path.stat().st_size > MAX_FILE_BYTES:
+        print(f"[ERROR] Input JSON exceeds max size ({MAX_FILE_BYTES} bytes).", file=sys.stderr)
+        sys.exit(1)
+
     cta_override: Optional[bool] = True if args.with_cta else (False if args.no_cta else None)
-    data = json.loads(Path(args.data).read_text(encoding="utf-8"))
+    data = json.loads(data_path.read_text(encoding="utf-8"))
     group = detect_group(data)
-    outdir = Path(args.outdir)
+    outdir = Path(args.outdir).resolve()
     outdir.mkdir(parents=True, exist_ok=True)
 
     cfg_path = Path(args.theme_config)
@@ -590,8 +694,12 @@ def main() -> None:
         theme_config_path=cfg_path,
     )
 
-    short_path = outdir / f"short-{args.modele}.html"
-    long_path = outdir / f"long-{args.modele}.html"
+    short_path = (outdir / f"short-{safe_modele}.html").resolve()
+    long_path = (outdir / f"long-{safe_modele}.html").resolve()
+    if outdir not in short_path.parents or outdir not in long_path.parents:
+        print("[ERROR] Output path escapes target directory.", file=sys.stderr)
+        sys.exit(1)
+
     short_path.write_text(short_html, encoding="utf-8")
     long_path.write_text(long_html, encoding="utf-8")
 

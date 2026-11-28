@@ -1,14 +1,14 @@
 ---
 name: agensi-woocommerce-pim-skill
-description: "Autonomous end-to-end WooCommerce PIM & catalog production workflow (V4.3 Parent-First Audit Gate): automatic EN/FR language detection, interactive offline theme & brand color studio (4 themes + custom #HEX accent with WCAG contrast), verified product sourcing, adaptive editorial formula (compact/standard/longform/custom), 3-persona factual & AIOSEO copywriting, single-command QA + HTML + Parent-Child WooCommerce CSV pipeline, and optional taxonomy verification."
-version: "4.3.0"
+description: "Autonomous end-to-end WooCommerce PIM & catalog production workflow (V4.4 Parent-First Audit Gate): automatic EN/FR language detection, interactive offline theme & brand color studio (4 themes + custom #HEX accent with WCAG contrast), verified product sourcing, optional weight policy, adaptive editorial formula (compact/standard/longform/custom), 3-persona factual & AIOSEO copywriting, security-hardened single-command QA + HTML + Parent-Child WooCommerce CSV pipeline, and optional taxonomy verification."
+version: "4.4.0"
 ---
 
-# WooCommerce PIM & Catalog Production Workflow (V4.3 — Parent-First Audit Gate)
+# WooCommerce PIM & Catalog Production Workflow (V4.4 — Parent-First Audit Gate)
 
 This skill turns raw product requests (single model or full catalog batch, High-Tech or Home Appliances, in **English or French**) into **QA-certified Parent Product JSONs**, **themed responsive LONG + SHORT HTML descriptions** (with full technical specifications embedded inside the LONG HTML), and **import-ready WooCommerce Parent-Child CSV files** (`variable` + `variation`), with optional **store taxonomy verification**.
 
-All bundled Python scripts run on **Python 3.9+ standard library only** (zero third-party `pip` installs required). Resolve all script and reference paths relative to this skill's root directory (`<SKILL_DIR>`).
+All bundled Python scripts run on **Python 3.9+ standard library only** (zero third-party `pip` installs required) and enforce defense-in-depth security hardening (HTML/XSS escaping, safe `http(s)` URL validation, CSV formula injection neutralization, path traversal & slug collision protection, 10 MB DoS guard, and atomic file writes). Resolve all script and reference paths relative to this skill's root directory (`<SKILL_DIR>`).
 
 For a complete, 100% QA-passing reference structure before drafting, inspect `<SKILL_DIR>/reference/example-product.json`.
 
@@ -22,11 +22,28 @@ For a complete, 100% QA-passing reference structure before drafting, inspect `<S
 4. **No Standalone Specs HTML**: Technical specifications are embedded directly inside `long_description` (`long-<slug>.html`). Never generate a separate `specs-*.html` file.
 5. **Zero Blind Cartesian Variants (`paired_variants`)**: Never cross-multiply all colors × all RAM × all storage blindly. Always declare exact valid manufacturer pairings in root `paired_variants[]`.
 6. **Anti-Hallucination Verification**: Never invent SKUs, weights, dimensions, battery capacities, or color lists from memory. Verify technical specs against official manufacturer pages and reputable specs databases in real time.
-7. **Three Neutral Customer-Facing Source Links**: Outbound links inside customer-facing JSON/HTML must contain **zero** links to review/competitor websites (no `gsmarena.com`, `kimovil.com`, `versus.com`, `frandroid.com`, `lesnumeriques.com`). Include only:
+7. **Three Neutral Customer-Facing Source Links**: Outbound links inside customer-facing JSON/HTML must contain **zero** links to review/competitor websites (no `gsmarena.com`, `kimovil.com`, `versus.com`, `frandroid.com`, `lesnumeriques.com`). Include only safe `http(s)` links:
    - Source 1: `[Brand] Official Store` (official product page URL)
    - Source 2: `Generic Web Search` / `Recherche Générique` (`https://www.google.com/search?q=[Brand]+[Model]`)
    - Source 3: `Technical Specifications Search` / `Recherche Spécialisée IA` (`https://www.google.com/search?q=[Brand]+[Model]+specifications`)
 8. **Unit-by-Unit Copywriting**: Never use scripts to procedurally generate marketing paragraphs. Author each model's copy individually for natural, factual prose.
+9. **Optional Product Weight (No Category Min/Max Ranges)**: Product weight is **strictly optional** and **no hardcoded category min/max bounds** are enforced. See [Weight Policy & E-Commerce Complexity](#weight-policy--e-commerce-complexity) below.
+
+---
+
+## Weight Policy & E-Commerce Complexity
+
+Product weight is intentionally **optional** across all categories (`category_specs_map.json`, `validate_product_data.py`, `audit_json_structure.py`, `compile_woocommerce_csv.py`) because weight is notoriously complex and unreliable to automate globally:
+
+1. **Net Weight vs. Gross Shipping Weight**: Manufacturers publish **net device weight** (product alone), whereas WooCommerce shipping calculators require **gross packaged weight** (box, charger, cables, manuals, protective foam, pallet). Using net weight for shipping causes under-billed postage.
+2. **Variant & Regional Drift**: Within a single Parent product, weight varies depending on chassis finish (glass, titanium, vegan leather), battery/storage edition, watch strap, or regional inbox accessories.
+3. **Multi-Unit & Bulky Products**: Split air conditioners (indoor + outdoor unit), home-cinema bundles, and modular appliances have multiple distinct weights that cannot be reduced to a single scalar number.
+4. **Unpublished Manufacturer Data**: Many accessories, local models, and OEM references do not publish a verified weight.
+
+**Operational Rule**:
+- **Never estimate or fabricate a weight.** If the manufacturer does not publish a verified weight, omit `key_specifications.weight` / `weight_kg` and leave `Attribute 4` empty (zero errors, zero warnings).
+- When a verified **net weight** is available, include it for customer information inside `full_specs` (including multi-unit notation such as `"11 kg (indoor) / 28 kg (outdoor)"` when applicable).
+- Only populate `woocommerce_csv["Attribute 4 name"] = "Weight"` (or `"Poids"`) if you want weight displayed as a storefront attribute; never confuse this display attribute with WooCommerce's native shipping `Weight (kg)` / Shipping Classes, which merchants should maintain directly from physical warehouse/parcel measurements.
 
 ---
 
@@ -68,7 +85,7 @@ Extract these from the user prompt if provided; otherwise apply the neutral defa
 ## Step 1 — Product Intelligence & Schema Selection
 
 1. **Verify Product Data Online**:
-   - Confirm exact commercial name, **Global / International primary SKU** (avoid carrier-locked US or China-only SKUs unless requested), dimensions, numeric weight (`g` or `kg`), processor/chipset, display, camera/capacity, battery/energy class, and official **Standard** vs **Exclusive** colors.
+   - Confirm exact commercial name, **Global / International primary SKU** (avoid carrier-locked US or China-only SKUs unless requested), dimensions, optional verified weight (`g` or `kg` — omit if unverified), processor/chipset, display, camera/capacity, battery/energy class, and official **Standard** vs **Exclusive** colors.
    - Only **Standard** colors belong in sellable WooCommerce attributes and `paired_variants`.
    - Identify exact manufacturer RAM/Storage/Color pairings and record them in `paired_variants[]`.
 2. **Select the Matching Neutral Schema** from `reference/schemas/` (and consult `reference/example-product.json` if needed):
@@ -85,7 +102,7 @@ Extract these from the user prompt if provided; otherwise apply the neutral defa
 | Wearable (Smartwatch, Fitness Band) | `Template_Pack_wearable.json` | `TECH` |
 | Home Appliance / HVAC / Cooling | `Template_Pack_appliance.json` | `APPLIANCE` |
 
-3. **Save the Parent Product JSON** in your working directory (e.g., `product-data/<brand>/<slug>.json`) with `"template_version": "4.3"` and `"schema_version": "4.3"`.
+3. **Save the Parent Product JSON** in your working directory (e.g., `product-data/<brand>/<slug>.json`) with `"template_version": "4.4"` and `"schema_version": "4.4"`.
 
 ---
 
@@ -139,15 +156,15 @@ Keep the **AIOSEO readability ratios invariant** while adapting the structural f
   1. `Attribute 1 name`: `Color` (or `Couleur`)
   2. `Attribute 2 name`: `Storage` (or `Stockage`) *(optional for audio/wearable/appliance)*
   3. `Attribute 3 name`: `RAM` *(optional for audio/wearable/appliance)*
-  4. `Attribute 4 name`: `Weight` (`X.XXX kg`) or `Processor` *(for PCs)*
-  5. `Attribute 5 name`: `Network` *(e.g., `5G`, `4G`, `Wi-Fi 7`)*
+  4. `Attribute 4 name`: *(optional)* `Processor` *(for PCs)* or `Weight` (`Poids`) *(omit if weight is unavailable, composite, or handled via WooCommerce shipping)*
+  5. `Attribute 5 name`: `Network` *(optional, e.g., `5G`, `4G`, `Wi-Fi 7`)*
 - Synchronize `Attribute 1/2/3 value(s)` with the exact values present in root `paired_variants[]`.
 
 ---
 
 ## Step 3 — Single-Command End-to-End QA, HTML & WooCommerce CSV Pipeline
 
-Run the unified orchestrator `scripts/run_pipeline.py` on a single Parent JSON or an entire catalog folder. It automatically runs all **4 blocking Parent-First JSON QA gates**, compiles the themed **LONG + SHORT HTML** and consolidated **Parent-Child WooCommerce CSV** (`Type=variable` + `Type=variation`, 0 duplicate SKUs), and validates every generated HTML file against its Parent JSON's `editorial_formula`:
+Run the unified orchestrator `scripts/run_pipeline.py` on a single Parent JSON or an entire catalog folder. It automatically runs all **4 blocking Parent-First JSON QA gates**, compiles the themed **LONG + SHORT HTML** and consolidated **Parent-Child WooCommerce CSV** (`Type=variable` + `Type=variation`, 0 duplicate SKUs, CSV formula injection protection), and validates every generated HTML file for structure, exact editorial word count, and XSS safety:
 
 ```bash
 python <SKILL_DIR>/scripts/run_pipeline.py \
@@ -173,19 +190,19 @@ If any gate fails (`exit 1`), fix the reported field directly in the Parent Prod
 
 ## Bundled Files Reference
 
-- `scripts/run_pipeline.py` — Unified 6-stage orchestrator (4 JSON QA gates → HTML + WooCommerce CSV → HTML QA).
-- `scripts/theme_registry.py` — 4 built-in themes, `#RRGGBB` custom brand color + WCAG contrast helper, and persistent `reference/theme_config.json` CLI.
-- `scripts/audit_json_structure.py` — V4 JSON structural, `editorial_formula`, and `paired_variants` gate.
-- `scripts/validate_product_data.py` — Category required specs, weight bounds, and anti-hallucination source URL validator.
-- `scripts/audit_aioseo_sentences.py` — Unitary EN/FR AIOSEO readability, transition rate, editorial word count, hyperbole & H1 auditor.
+- `scripts/run_pipeline.py` — Unified 6-stage orchestrator (4 JSON QA gates → HTML + WooCommerce CSV → HTML & security QA).
+- `scripts/theme_registry.py` — 4 built-in themes, `#RRGGBB` custom brand color + WCAG contrast helper, and atomic persistent `reference/theme_config.json` CLI.
+- `scripts/audit_json_structure.py` — V4 JSON structural, `editorial_formula`, optional weight, and `paired_variants` gate.
+- `scripts/validate_product_data.py` — Category required specs, optional weight sanity check (no arbitrary category bounds), Attribute 1/2/3 sync, and strict `http(s)` source URL validator.
+- `scripts/audit_aioseo_sentences.py` — Unitary EN/FR AIOSEO readability, transition rate, editorial word count, hyperbole & H1 auditor (honors `generation_metadata.language`).
 - `scripts/audit_batch_aioseo.py` — Directory batch runner for `audit_aioseo_sentences.py`.
-- `scripts/copywriting_remediation.py` — EN/FR hyperbole detector & neutral rewriter.
-- `scripts/build_product_pack.py` — Compiles validated Parent JSON into themed `short-*.html` + `long-*.html` (embedded specs, opt-in CTA).
-- `scripts/compile_woocommerce_csv.py` — End-to-end themed HTML + Parent-Child WooCommerce CSV compiler + taxonomy verifier.
-- `scripts/validate_html_template.py` — Theme-agnostic strict validator for compiled LONG + SHORT HTML.
+- `scripts/copywriting_remediation.py` — EN/FR hyperbole detector & atomic neutral rewriter.
+- `scripts/build_product_pack.py` — Security-hardened HTML compiler for themed `short-*.html` + `long-*.html` (embedded specs, opt-in CTA, XSS escaping, URL validation, path traversal guard).
+- `scripts/compile_woocommerce_csv.py` — End-to-end themed HTML + Parent-Child WooCommerce CSV compiler (CSV formula neutralization, slug collision protection, locale-aware pricing, taxonomy check).
+- `scripts/validate_html_template.py` — Theme-agnostic strict validator + defense-in-depth HTML/XSS security check for compiled LONG + SHORT HTML.
 - `reference/example-product.json` — Complete, 100% QA-passing Parent Product JSON reference example.
 - `reference/theme_config.json` — Persistent default theme, brand accent hex color, and CTA opt-in state.
-- `reference/schemas/` — 9 neutral V4 product pack JSON templates (with `editorial_formula`) + `category_specs_map.json`.
+- `reference/schemas/` — 9 neutral V4.4 product pack JSON templates (with `editorial_formula` and optional weight) + `category_specs_map.json`.
 - `reference/html/` — Offline interactive `theme-preview.html`, neutral HTML templates (`TEMPLATE_LONG.html`, `TEMPLATE_SHORT.html`, `TEMPLATE_APPLIANCE_LONG.html`, `TEMPLATE_APPLIANCE_SHORT.html`), and `Template-woocommerce-import.csv`.
 
 ---
@@ -194,6 +211,6 @@ If any gate fails (`exit 1`), fix the reported field directly in the Parent Prod
 
 A run is complete only when **all** items below succeed with exit code `0`:
 - [ ] Language (`en` or `fr`) detected from the user before drafting and recorded in `generation_metadata.language`.
-- [ ] Parent Product JSON saved with verified specs, `paired_variants`, `generation_metadata.editorial_formula`, and 3 neutral sources.
-- [ ] `scripts/run_pipeline.py` returns `[ALL 6 GATES PASSED]` (`exit 0`): all 4 JSON QA gates passed, themed `long-*.html` + `short-*.html` compiled and validated (no standalone `specs-*.html`), and Parent-Child WooCommerce CSV built with 0 duplicate SKUs.
+- [ ] Parent Product JSON saved with verified specs (weight omitted if unverified), `paired_variants`, `generation_metadata.editorial_formula`, and 3 neutral `http(s)` sources.
+- [ ] `scripts/run_pipeline.py` returns `[ALL 6 GATES PASSED]` (`exit 0`): all 4 JSON QA gates passed, themed `long-*.html` + `short-*.html` compiled and validated (no standalone `specs-*.html`, 0 XSS/unsafe patterns), and Parent-Child WooCommerce CSV built with 0 duplicate SKUs.
 - [ ] Final delivery summary explicitly reports the applied language, theme/accent color, CTA mode, and editorial formula (`preset`, target word range, H2 layout, and measured `T/N` ratio).

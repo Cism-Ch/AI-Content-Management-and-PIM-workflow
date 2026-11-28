@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-validate_product_data.py — Factual & Schema Validator for Parent Product JSON files (V4).
+validate_product_data.py — Factual & Schema Validator for Parent Product JSON files (V4.4).
 
 Validates:
   - Product identity (brand, commercial_name, category)
   - Verified model numbers (primary_sku)
-  - Colors & paired_variants consistency (synchronized with woocommerce_csv Attribute 1)
+  - Colors & paired_variants consistency (synchronized with woocommerce_csv Attributes 1, 2, 3)
   - Required key_specifications per category (via reference/schemas/category_specs_map.json)
-  - Realistic numeric weight bounds per category
+  - Optional weight handling (no hardcoded category min/max bounds; rejects only invalid <= 0 numeric values)
   - Rejection of vague unquantified terms in technical specifications
-  - Minimum 2 documented sourcing URLs (anti-hallucination gate)
+  - Minimum 2 documented safe HTTP(S) sourcing URLs across all source lists (anti-hallucination & security gate)
 
 Usage:
   python scripts/validate_product_data.py --input "product-data/acme-phone.json"
@@ -25,6 +25,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -36,6 +37,7 @@ PLACEHOLDER_VALUES = {
 VALID_STATUSES = {"available", "discontinued", "upcoming", "limited"}
 VALID_CONFIDENCE = {"high", "medium", "low"}
 MIN_SOURCES = 2
+MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
 
 VAGUE_TERMS = [
     "très bon", "rapide", "grande capacité", "haute définition", "performant",
@@ -66,20 +68,38 @@ def is_placeholder(value: Any) -> bool:
 
 
 def is_valid_url(url: str) -> bool:
-    return bool(re.match(r"^https?://[^\s/$.?#].[^\s]*$", url.strip(), re.IGNORECASE))
+    """Strict safe HTTP/HTTPS URL validator (rejects javascript:, data:, quotes, control chars)."""
+    u = str(url or "").strip()
+    if not u or any(ch in u for ch in ('"', "'", "<", ">", " ", "\t", "\r", "\n")):
+        return False
+    if any(ord(ch) < 32 for ch in u):
+        return False
+    try:
+        parsed = urlparse(u)
+    except ValueError:
+        return False
+    return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc) and "." in parsed.netloc
 
 
-def parse_weight_to_kg(weight_str: str) -> Optional[float]:
-    clean = weight_str.lower().replace("\xa0", " ").strip()
-    m = re.search(r"(\d+(?:[.,]\d+)?)", clean)
-    if not m:
+def validate_optional_weight_syntax(weight_val: Any) -> Optional[str]:
+    """
+    Weight is strictly optional with no hardcoded category min/max bounds.
+    Supports simple numeric weights ('192 g', '0.192 kg', '2.1 lb') as well as
+    composite multi-unit strings ('11 kg indoor / 28 kg outdoor').
+    Rejects only negative or zero numeric weights (e.g. '-5 kg', '0 g').
+    """
+    raw = str(weight_val).replace("\xa0", " ").strip()
+    if not raw or is_placeholder(raw):
         return None
-    val = float(m.group(1).replace(",", "."))
-    if "kg" in clean or "kilo" in clean:
-        return val
-    if "g" in clean or "gram" in clean:
-        return val / 1000.0
-    return val / 1000.0 if val >= 50 else val
+    if raw.lower() in ("not specified", "not specified by manufacturer", "non communiqué", "non communiquée", "non applicable", "not applicable"):
+        return None
+    nums = re.findall(r"-?\d+(?:[.,]\d+)?", raw)
+    if nums:
+        for tok in nums:
+            val = float(tok.replace(",", "."))
+            if val <= 0:
+                return f"Weight '{raw}' contains a non-positive value ({val}). Omit weight if unavailable."
+    return None
 
 
 class ProductDataValidator:
@@ -145,6 +165,8 @@ class ProductDataValidator:
 
         seen_skus = set()
         pv_colors = set()
+        pv_storages = set()
+        pv_rams = set()
         for i, pv in enumerate(paired):
             if not isinstance(pv, dict):
                 self._err("PAIRED_VARIANTS_TYPE", f"paired_variants[{i}] must be an object.")
@@ -155,10 +177,15 @@ class ProductDataValidator:
             else:
                 pv_colors.add(str(color_val).strip().lower())
 
-            if cat in ("smartphone", "tablet", "laptop"):
-                storage = pv.get("storage") or pv.get("rom")
-                if is_placeholder(storage):
-                    self._err("PAIRED_VARIANTS_NO_STORAGE", f"paired_variants[{i}] missing 'storage'.")
+            storage = pv.get("storage") or pv.get("rom")
+            if storage and not is_placeholder(storage):
+                pv_storages.add(str(storage).strip().lower())
+            elif cat in ("smartphone", "tablet", "laptop"):
+                self._err("PAIRED_VARIANTS_NO_STORAGE", f"paired_variants[{i}] missing 'storage'.")
+
+            ram = pv.get("ram")
+            if ram and not is_placeholder(ram):
+                pv_rams.add(str(ram).strip().lower())
 
             price = pv.get("price")
             if is_placeholder(price):
@@ -171,14 +198,20 @@ class ProductDataValidator:
                 seen_skus.add(suffix)
 
         woo = self.data.get("woocommerce_csv", {})
-        if isinstance(woo, dict) and pv_colors:
-            a1 = str(woo.get("Attribute 1 value(s)", ""))
-            if a1:
-                raw_colors = re.split(r"[,|]", a1)
-                a1_set = {c.strip().lower() for c in raw_colors if c.strip()}
-                orphans = a1_set - pv_colors
-                if orphans:
-                    self._warn("PAIRED_VARIANTS_COLOR_MISMATCH", f"Attribute 1 colors missing from paired_variants: {sorted(orphans)}")
+        if isinstance(woo, dict):
+            sync_checks = [
+                ("Attribute 1 value(s)", pv_colors, "PAIRED_VARIANTS_COLOR_MISMATCH", "colors"),
+                ("Attribute 2 value(s)", pv_storages, "PAIRED_VARIANTS_STORAGE_MISMATCH", "storage values"),
+                ("Attribute 3 value(s)", pv_rams, "PAIRED_VARIANTS_RAM_MISMATCH", "RAM values"),
+            ]
+            for attr_key, pv_set, code, label in sync_checks:
+                if pv_set:
+                    raw_attr = str(woo.get(attr_key, ""))
+                    if raw_attr:
+                        attr_set = {x.strip().lower() for x in re.split(r"[,|]", raw_attr) if x.strip()}
+                        orphans = attr_set - pv_set
+                        if orphans:
+                            self._warn(code, f"{attr_key} {label} missing from paired_variants: {sorted(orphans)}")
 
     def validate_specifications(self) -> None:
         specs = self.data.get("key_specifications")
@@ -193,15 +226,12 @@ class ProductDataValidator:
                 if is_placeholder(val) or (isinstance(val, list) and len(val) == 0):
                     self._err("SPECS_REQUIRED_MISSING", f"Missing required specification for '{cat}': key_specifications.{req_field}")
 
-            weight_val = specs.get("weight") or specs.get("weight_kg")
-            w_range = self.specs_map[cat].get("weight_range_kg")
-            if weight_val and not is_placeholder(weight_val) and w_range:
-                kg = parse_weight_to_kg(str(weight_val))
-                if kg is not None and not (w_range["min"] <= kg <= w_range["max"]):
-                    self._err(
-                        "SPECS_ABNORMAL_WEIGHT",
-                        f"Weight '{weight_val}' ({kg:.3f} kg) outside expected range [{w_range['min']}, {w_range['max']}] kg for '{cat}'.",
-                    )
+        # Optional weight validation (no category min/max range; only rejects negative/zero values)
+        weight_val = specs.get("weight") if specs.get("weight") is not None else specs.get("weight_kg")
+        if weight_val is not None:
+            w_err = validate_optional_weight_syntax(weight_val)
+            if w_err:
+                self._err("SPECS_INVALID_WEIGHT", w_err)
 
         for field, val in specs.items():
             if isinstance(val, str):
@@ -213,17 +243,34 @@ class ProductDataValidator:
                     )
 
     def validate_sources(self) -> None:
-        sources = list(self.data.get("sources", []))
-        if not sources:
-            sources = list(self.data.get("sourcing", {}).get("specs_sources", []))
-        if not sources:
-            sources = list(self.data.get("long_description", {}).get("full_specs", {}).get("footer", {}).get("sources", []))
+        source_blocks = [
+            ("sources", self.data.get("sources") or []),
+            ("sourcing.specs_sources", (self.data.get("sourcing") or {}).get("specs_sources") or []),
+            (
+                "long_description.full_specs.footer.sources",
+                (((self.data.get("long_description") or {}).get("full_specs") or {}).get("footer") or {}).get("sources") or [],
+            ),
+            ("model_numbers.verification_sources", (self.data.get("model_numbers") or {}).get("verification_sources") or []),
+        ]
 
-        valid = [s for s in sources if isinstance(s, dict) and not is_placeholder(s.get("name")) and is_valid_url(str(s.get("url", "")))]
-        if len(valid) < MIN_SOURCES:
+        valid_urls = set()
+        for block_name, src_list in source_blocks:
+            if not isinstance(src_list, list):
+                continue
+            for idx, s in enumerate(src_list):
+                if not isinstance(s, dict):
+                    continue
+                url = str(s.get("url", "")).strip()
+                name = s.get("name")
+                if url and not is_valid_url(url):
+                    self._err("SOURCE_UNSAFE_URL", f"Invalid or unsafe URL in {block_name}[{idx}]: '{url}'. Only http(s) URLs are allowed.")
+                elif not is_placeholder(name) and is_valid_url(url):
+                    valid_urls.add(url)
+
+        if len(valid_urls) < MIN_SOURCES:
             self._err(
                 "SOURCES_INSUFFICIENT",
-                f"Found {len(valid)} valid source URL(s); at least {MIN_SOURCES} real URLs are required.",
+                f"Found {len(valid_urls)} unique valid source URL(s); at least {MIN_SOURCES} real http(s) URLs are required.",
             )
 
     def validate_metadata(self) -> None:
@@ -257,7 +304,7 @@ class ProductDataValidator:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Validate factual product data & schema completeness (V4).")
+    parser = argparse.ArgumentParser(description="Validate factual product data & schema completeness (V4.4).")
     parser.add_argument("--input", "-i", required=True, help="Path to a JSON file or directory (with --batch).")
     parser.add_argument("--batch", "-b", action="store_true", help="Validate all *.json files recursively in directory.")
     parser.add_argument("--category", "-c", default=None, help="Override product category.")
@@ -285,6 +332,8 @@ def main() -> None:
     results = []
     for fp in files:
         try:
+            if fp.stat().st_size > MAX_FILE_BYTES:
+                raise ValueError(f"File exceeds maximum allowed size ({MAX_FILE_BYTES} bytes).")
             data = json.loads(fp.read_text(encoding="utf-8"))
         except Exception as exc:
             results.append({
@@ -295,6 +344,7 @@ def main() -> None:
                 "warnings": [],
                 "is_valid": False,
             })
+            print(f"[FAIL] PARSE_ERROR — {fp}\n    [ERR]  [JSON_PARSE] {exc}")
             continue
 
         res = ProductDataValidator(data, fp, args.category).run_all()
