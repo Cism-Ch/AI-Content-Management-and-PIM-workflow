@@ -1,0 +1,96 @@
+{
+  "_description": "Required and optional key_specifications fields per product category for validate_product_data.py.",
+  "_version": "4.0",
+
+  "smartphone": {
+    "template": "Template_Pack_smartphone.json",
+    "required": ["processor", "ram_options", "storage_options", "screen_size", "screen_technology", "battery_capacity", "os", "camera_main"],
+    "optional": ["screen_refresh_rate", "charging_wired", "charging_wireless", "camera_ultrawide", "camera_telephoto", "camera_selfie", "video_max", "connectivity_5g", "connectivity_wifi", "connectivity_bluetooth", "connectivity_nfc", "sim_type", "water_resistance", "dimensions", "weight", "materials", "biometrics"],
+    "weight_range_kg": { "min": 0.08, "max": 0.70 },
+    "model_number_patterns": ["SM-[A-Z][0-9]{3}[A-Z]?", "RMX[0-9]{4}", "CPH[0-9]{4}", "A[0-9]{4}", "[A-Z0-9]{2,}-[A-Z0-9-]+", "[A-Z0-9]{4,}"]
+  },
+  "tablet": {
+    "template": "Template_Pack_smartphone.json",
+    "required": ["processor", "ram_options", "storage_options", "screen_size", "screen_technology", "battery_capacity", "os"],
+    "optional": ["screen_refresh_rate", "charging_wired", "camera_main", "camera_selfie", "connectivity_wifi", "dimensions", "weight", "sim_type", "stylus_support"],
+    "weight_range_kg": { "min": 0.20, "max": 1.20 },
+    "model_number_patterns": ["[A-Z0-9-]+"]
+  },
+  "laptop": {
+    "template": "Template_Pack_pc_portable.json",
+    "required": ["processor", "ram_options", "storage_options", "screen_size", "screen_technology", "screen_resolution", "os", "battery_capacity"],
+    "optional": ["gpu", "charging_wired", "keyboard_backlit", "connectivity_wifi", "connectivity_bluetooth", "ports", "dimensions", "weight", "webcam", "biometrics"],
+    "weight_range_kg": { "min": 0.80, "max": 4.50 },
+    "model_number_patterns": ["[A-Z0-9-]+"]
+  },
+  "pc_desktop": {
+    "template": "Template_Pack_pc_bureau.json",
+    "required": ["processor", "ram_options", "storage_options", "os"],
+    "optional": ["gpu", "power_supply", "form_factor", "ports", "connectivity_wifi", "dimensions", "weight"],
+    "weight_range_kg": { "min": 0.40, "max": 25.00 },
+    "model_number_patterns": ["[A-Z0-9-]+"]
+  },
+  "audio": {
+    "template": "Template_Pack_audio.json",
+    "required": ["battery_capacity", "connectivity_bluetooth"],
+    "optional": ["driver_size", "frequency_response", "noise_cancellation", "water_resistance", "charging_wired", "charging_wireless", "weight", "microphone", "codec_support"],
+    "weight_range_kg": { "min": 0.002, "max": 25.00 },
+    "model_number_patterns": ["[A-Z0-9-]+"]
+  },
+  "wearable": {
+    "template": "Template_Pack_wearable.json",
+    "required": ["screen_size", "battery_capacity", "os", "connectivity_bluetooth"],
+    "optional": ["screen_technology", "water_resistance", "sensors", "gps", "nfc", "charging_wireless", "weight", "materials", "health_features"],
+    "weight_range_kg": { "min": 0.015, "max": 0.150 },
+    "model_number_patterns": ["[A-Z0-9-]+"]
+  },
+  "storage": {
+    "template": "Template_Pack_stockage.json",
+    "required": ["storage_options"],
+    "optional": ["interface", "read_speed", "write_speed", "form_factor", "encryption", "dimensions", "weight", "warranty"],
+    "weight_range_kg": { "min": 0.005, "max": 1.00 },
+    "model_number_patterns": ["[A-Z0-9-]+"]
+  },
+  "printer": {
+    "template": "Template_Pack_imprimante.json",
+    "required": ["print_technology", "print_speed", "print_resolution"],
+    "optional": ["scanner", "copier", "fax", "duplex", "connectivity_wifi", "paper_sizes", "tray_capacity", "dimensions", "weight", "monthly_duty_cycle"],
+    "weight_range_kg": { "min": 1.50, "max": 35.00 },
+    "model_number_patterns": ["[A-Z0-9-]+"]
+  },
+  "peripheral": {
+    "template": "Template_Pack_peripherique.json",
+    "required": [],
+    "optional": ["connectivity_type", "compatibility", "dimensions", "weight", "battery_capacity", "features"],
+    "weight_range_kg": { "min": 0.02, "max": 10.00 },
+    "model_number_patterns": ["[A-Z0-9-]+"]
+  },
+  "appliance": {
+    "template": "Template_Pack_appliance.json",
+    "required": ["appliance_type", "capacity", "dimensions_hxwxd"],
+    "optional": ["power_watts", "voltage", "frequency", "energy_class", "annual_consumption", "noise_level_db", "weight_kg", "installation_type", "material", "cooling_system", "programs_count", "special_functions", "safety_features", "connectivity", "warranty"],
+    "weight_range_kg": { "min": 0.50, "max": 200.00 },
+    "model_number_patterns": ["[A-Z0-9-/]+"]
+  },
+  "appliance_refrigerator": {
+    "template": "Template_Pack_appliance.json",
+    "required": ["capacity", "energy_class", "dimensions_hxwxd", "cooling_system", "appliance_type"],
+    "optional": ["noise_level_db", "weight_kg", "annual_consumption", "voltage", "special_functions", "safety_features", "material", "warranty"],
+    "weight_range_kg": { "min": 15.00, "max": 180.00 },
+    "model_number_patterns": ["[A-Z0-9-/]+"]
+  },
+  "appliance_washer": {
+    "template": "Template_Pack_appliance.json",
+    "required": ["capacity", "energy_class", "dimensions_hxwxd", "programs_count", "appliance_type"],
+    "optional": ["spin_speed", "noise_level_db", "weight_kg", "voltage", "special_functions", "safety_features", "warranty"],
+    "weight_range_kg": { "min": 20.00, "max": 120.00 },
+    "model_number_patterns": ["[A-Z0-9-/]+"]
+  },
+  "appliance_ac": {
+    "template": "Template_Pack_appliance.json",
+    "required": ["capacity", "energy_class", "appliance_type", "power_watts"],
+    "optional": ["btu", "refrigerant", "noise_level_db", "dimensions_hxwxd", "weight_kg", "voltage", "special_functions", "connectivity", "warranty"],
+    "weight_range_kg": { "min": 8.00, "max": 120.00 },
+    "model_number_patterns": ["[A-Z0-9-/]+"]
+  }
+}

@@ -1,0 +1,215 @@
+---
+name: agensi-woocommerce-pim-skill
+description: "Autonomous end-to-end WooCommerce PIM & catalog production workflow (V4 Parent-First Audit Gate): verified product intelligence sourcing, 3-persona factual & AIOSEO-compliant copywriting, blocking Python QA gates, LONG + SHORT HTML compilation with embedded specifications, Parent-Child WooCommerce CSV export, taxonomy verification, and 4-level existing store ID reconciliation."
+version: "4.0.0"
+---
+
+# WooCommerce PIM & Catalog Production Workflow (V4 — Parent-First Audit Gate)
+
+This skill turns raw product requests (single model or full catalog batch, High-Tech or Home Appliances) into **QA-certified Parent Product JSONs**, **responsive LONG + SHORT HTML descriptions** (with full technical specifications embedded inside the LONG HTML), and **import-ready WooCommerce Parent-Child CSV files** (`variable` + `variation`), with optional **store taxonomy checks** and **4-level existing Store ID reconciliation**.
+
+All bundled Python scripts run on **Python 3.9+ standard library only** (zero third-party `pip` installs required). Resolve all script and template paths relative to this skill's root directory (`<SKILL_DIR>`).
+
+---
+
+## Core Architecture & Non-Negotiable Rules
+
+1. **Parent-First Audit Gate**: Every structural, factual, SEO, and anti-hyperbole audit MUST pass 100% (`exit 0`) on the **Parent Product JSON** *before* compiling HTML or expanding variants into CSV rows.
+2. **Never Hand-Write HTML**: Always author the structured Parent Product JSON from `reference/schemas/` and let `scripts/build_product_pack.py` or `scripts/compile_woocommerce_csv.py` compile `long-<slug>.html` and `short-<slug>.html`.
+3. **No Standalone Specs HTML**: Technical specifications are embedded directly inside `long_description` (`long-<slug>.html`) immediately above `cta`. Never generate a separate `specs-*.html` file.
+4. **Zero Blind Cartesian Variants (`paired_variants`)**: Never cross-multiply all colors × all RAM × all storage blindly. Always declare exact valid manufacturer pairings in root `paired_variants[]`.
+5. **Anti-Hallucination Verification**: Never invent SKUs, weights, dimensions, battery capacities, or color lists from memory. Verify technical specs against official manufacturer pages and reputable specs databases in real time.
+6. **Three Neutral Customer-Facing Source Links**: Outbound links inside customer-facing JSON/HTML must contain **zero** links to review/competitor websites (no `gsmarena.com`, `kimovil.com`, `versus.com`, `frandroid.com`, `lesnumeriques.com`). Include only:
+   - Source 1: `[Brand] Official Store` (official product page URL)
+   - Source 2: `Generic Web Search` (`https://www.google.com/search?q=[Brand]+[Model]`)
+   - Source 3: `Technical Specifications Search` (`https://www.google.com/search?q=[Brand]+[Model]+specifications`)
+7. **Unit-by-Unit Copywriting**: Never use scripts to procedurally generate marketing paragraphs. Author each model's copy individually for natural, factual prose.
+
+---
+
+## Configurable Store Parameters (Defaults)
+
+Extract these from the user prompt if provided; otherwise apply the neutral defaults without stopping to ask unless critical pricing/store details are explicitly required by the user:
+
+| Parameter | Description | Neutral Default |
+| :--- | :--- | :--- |
+| `store_name` | Storefront brand name for SEO titles & tags | `Official Store` |
+| `store_url` | Secondary CTA destination URL (e.g., store locator / catalog page) | `https://example.com/store` |
+| `cta_label` | Secondary CTA button label | `Visit Official Store` (FR: `Nos Boutiques Officielles`) |
+| `city` | Optional target city/region for local-intent meta title & tags | *(omit if global)* |
+| `currency` | Price currency code (`USD`, `EUR`, etc.) | `USD` |
+| `language` | Output language for product copy & HTML labels (`en` or `fr`) | Match user request (`en` default) |
+| `taxonomy_csv` | Optional WooCommerce categories export CSV for exact category validation | *(skip if not provided)* |
+| `store_export_csv` | Optional existing WooCommerce products export CSV for Store ID linking | *(skip if not provided)* |
+
+---
+
+## Step 1 — Product Intelligence & Schema Selection
+
+1. **Verify Product Data Online**:
+   - Confirm exact commercial name, **Global / International primary SKU** (avoid carrier-locked US or China-only SKUs unless requested), dimensions, numeric weight (`g` or `kg`), processor/chipset, display, camera/capacity, battery/energy class, and official **Standard** vs **Exclusive** colors.
+   - Only **Standard** colors belong in sellable WooCommerce attributes and `paired_variants`.
+   - Identify exact manufacturer RAM/Storage/Color pairings and record them in `paired_variants[]`.
+2. **Select the Matching Neutral Schema** from `reference/schemas/`:
+
+| Product Category | Schema File (`reference/schemas/`) | `template_group` |
+| :--- | :--- | :--- |
+| Smartphone / Tablet | `Template_Pack_smartphone.json` | `TECH` |
+| Laptop | `Template_Pack_pc_portable.json` | `TECH` |
+| Desktop / Mini PC / AIO | `Template_Pack_pc_bureau.json` | `TECH` |
+| Peripheral / Accessory | `Template_Pack_peripherique.json` | `TECH` |
+| SSD / Removable Storage | `Template_Pack_stockage.json` | `TECH` |
+| Printer / Scanner | `Template_Pack_imprimante.json` | `TECH` |
+| Audio (Earbuds, Headphones, Speakers) | `Template_Pack_audio.json` | `TECH` |
+| Wearable (Smartwatch, Fitness Band) | `Template_Pack_wearable.json` | `TECH` |
+| Home Appliance / HVAC / Cooling | `Template_Pack_appliance.json` | `APPLIANCE` |
+
+3. **Save the Parent Product JSON** in your working directory (e.g., `product-data/<brand>/<slug>.json`) with `"template_version": "4.0"` and `"schema_version": "4.0"`.
+
+---
+
+## Step 2 — 3-Persona Copywriting & V4 Structure (Parent JSON)
+
+Apply the three personas sequentially when populating the Parent Product JSON:
+
+### Persona 1 — Factual Dynamic Copywriter
+- **Zero Hyperboles**: Never use exaggerated promotional adjectives (`revolutionary`, `unmatched`, `breathtaking`, `ultimate`, `flawless`, `incredible`, `game-changer`, `spectacular`, `extraordinary`, `magical`, `stunning`, or French equivalents `ultime`, `révolutionnaire`, `inégalé`, `exceptionnel`, `époustouflant`, `parfait`, `magique`).
+- **Tier-Calibrated Tone**:
+  - *Entry-level*: practical reliability, ease of use, durability, budget value.
+  - *Mid-range*: versatility, responsiveness, multimedia comfort, price-to-performance balance.
+  - *Flagship / Premium*: precision engineering, high-throughput components, durable materials.
+- **Pure Product Introduction (`intro_paragraph`)**: Focus 100% on real product capabilities and daily benefits. Do **not** include store shipping/guarantee sales pitches in `intro_paragraph`.
+
+### Persona 2 — AIOSEO TruSEO Expert
+- **Sentence Length**: **0% of sentences over 20 words** (aim for 12–18 words per sentence).
+- **Transition Words (Fixed 15/41 = 36.5% Formula)**: Maintain strictly **> 30% and < 50%** of sentences containing a natural transition word:
+  - `intro_paragraph`: 5 sentences (3 with transitions), max 100 words.
+  - `sections`: **exactly 3 H2 sections**, each with **exactly 2 paragraphs** of 6 sentences (2 transitions per paragraph, 45–60 words per paragraph).
+  - Place transitions naturally inside clauses as well as sentence starts to avoid robotic repetition; never start 3 consecutive sentences with the same word.
+- **Total Editorial Word Count**: **450–650 words** across `intro_paragraph` + 3 H2 sections (accepted validation range: 350–750 words).
+- **Standard B Titles (No Generic "Technical Sheet / Specifications" Titles)**:
+  - `short_description.seo.meta_title` (50–60 chars): `Buy [Brand] [Model] ([RAM]/[ROM]) | [Store]` (add `in [City]` if localized).
+  - `long_description.seo.meta_title` (50–60 chars): `[Brand] [Model] [ROM]: [Top Spec 1] & [Top Spec 2] | [Store]`.
+  - `long_description.h1`: `[Brand] [Model]: [Top Spec 1], [Top Spec 2] and [Top Spec 3]`.
+- **Enriched WooCommerce Tags (`woocommerce_csv.Tags`)**: Provide **10 to 14** deduplicated comma-separated tags covering Brand, Model, Series, Category/OS, Network, Display, Camera/Capacity, Battery/Energy, Chipset/Motor, Key Feature, plus optional City and Store Name.
+
+### Persona 3 — V4 Structural Integrator
+- Place `full_specs` (or `full_specs_table` for appliances) **inside `long_description`**, strictly **before `cta`**.
+- Include exactly **4 items** in `long_description.experience_box.items` (`feature` + `benefice`/`benefit`) and **3–4 items** in `short_description.features`.
+- Populate `long_description.full_specs.footer.disclaimer` with the standard informational specifications disclaimer and 3 neutral source links.
+- Set `long_description.cta` with `top_link: "#"`, non-empty `top_label`, valid `store_link`, and non-empty `store_label`.
+- Follow the official WooCommerce attribute order in `woocommerce_csv`:
+  1. `Attribute 1 name`: `Color` (or `Couleur`)
+  2. `Attribute 2 name`: `Storage` (or `Stockage`) *(optional for audio/wearable/appliance)*
+  3. `Attribute 3 name`: `RAM` *(optional for audio/wearable/appliance)*
+  4. `Attribute 4 name`: `Weight` (`X.XXX kg`) or `Processor` *(for PCs)*
+  5. `Attribute 5 name`: `Network` *(e.g., `5G`, `4G`, `Wi-Fi 7`)*
+- Synchronize `Attribute 1/2/3 value(s)` with the exact values present in root `paired_variants[]`.
+
+---
+
+## Step 3 — Blocking Parent-First QA Gate
+
+Run **all four** validation scripts on the Parent JSON before any HTML or CSV compilation. Every command MUST return **exit code 0**:
+
+```bash
+# 1. Structural JSON V4 & paired_variants audit
+python <SKILL_DIR>/scripts/audit_json_structure.py --files "<path/to/parent.json>"
+
+# 2. Factual specifications, weight bounds & anti-hallucination source validation
+python <SKILL_DIR>/scripts/validate_product_data.py --input "<path/to/parent.json>"
+
+# 3. AIOSEO readability (0% > 20 words, 31-49% transitions, 0 hyperboles, H1 Standard B)
+python <SKILL_DIR>/scripts/audit_aioseo_sentences.py "<path/to/parent.json>" --lang auto --max-long-pct 0
+# (For a full folder batch: python <SKILL_DIR>/scripts/audit_batch_aioseo.py --dir "<product-data-dir>")
+
+# 4. Standalone hyperbole scan across all editorial fields
+python <SKILL_DIR>/scripts/copywriting_remediation.py detect --products-dir "<path/to/parent.json>" --fail-on-detect
+```
+
+If **any** check fails:
+- Fix the flagged field directly in the Parent Product JSON (you may optionally run `copywriting_remediation.py rewrite --products-dir "<dir>"` for quick hyperbole cleanup, then refine manually for fluency).
+- Re-run the failed gate(s) until **all 4 pass with exit code 0**.
+
+---
+
+## Step 4 — HTML Compilation (LONG + SHORT) & HTML QA
+
+Compile `short-<slug>.html` and `long-<slug>.html` (with the responsive technical specifications table embedded inside `long-<slug>.html`):
+
+```bash
+python <SKILL_DIR>/scripts/build_product_pack.py \
+  --data "<path/to/parent.json>" \
+  --outdir "<output-dir>/<slug>" \
+  --modele "<slug>" \
+  --store-name "<Store Name>" \
+  --store-url "<https://example.com/store>" \
+  --cta-label "<Visit Official Store>"
+
+python <SKILL_DIR>/scripts/validate_html_template.py --product-path "<output-dir>/<slug>"
+```
+
+Verify that `validate_html_template.py` prints `[PASS]` (exit code 0) and that **only** `short-<slug>.html` and `long-<slug>.html` exist (never `specs-<slug>.html`).
+
+---
+
+## Step 5 — WooCommerce Parent-Child CSV Export & Taxonomy Verification
+
+Compile one JSON or an entire catalog folder into HTML packs + a consolidated WooCommerce CSV (`Type=variable` Parent row + `N` `Type=variation` Child rows derived strictly from `paired_variants[]`, with 100% unique SKUs and weights normalized to `kg`):
+
+```bash
+python <SKILL_DIR>/scripts/compile_woocommerce_csv.py \
+  --input "<product-data-dir-or-file>" \
+  --outdir "<output-dir>" \
+  --output-csv "<output-dir>/woocommerce-import.csv" \
+  --store-name "<Store Name>" \
+  --store-url "<https://example.com/store>" \
+  --cta-label "<Visit Official Store>"
+```
+
+- If the user provides an existing store taxonomy file (`Categories.csv`), pass `--taxonomy-csv "<path/to/categories.csv>"` to verify every category hierarchy (`Parent > Child`) matches existing WooCommerce categories and prevent duplicate category creation.
+
+---
+
+## Step 6 — Existing Store ID Reconciliation (Optional Post-Build)
+
+When updating an **existing** WooCommerce catalog, link existing product/variation IDs before importing (with WooCommerce's *"Update existing products"* option enabled) so existing SKUs are overwritten cleanly and truly new items retain an empty `ID`:
+
+```bash
+python <SKILL_DIR>/scripts/link_store_ids.py \
+  --store-export "<path/to/wc-store-export.csv>" \
+  --master-csv "<output-dir>/woocommerce-import.csv" \
+  --output "<output-dir>/woocommerce-import-linked.csv"
+```
+
+Verify that output reports `[PASS] 100% UNIQUE (0 duplicates)` (exit code 0).
+
+---
+
+## Bundled Files Reference
+
+- `scripts/audit_json_structure.py` — V4 JSON structural & `paired_variants` gate.
+- `scripts/validate_product_data.py` — Category required specs, weight bounds, and source URL validator.
+- `scripts/audit_aioseo_sentences.py` — Unitary EN/FR AIOSEO readability, transition rate, hyperbole & H1 auditor.
+- `scripts/audit_batch_aioseo.py` — Directory batch runner for `audit_aioseo_sentences.py`.
+- `scripts/copywriting_remediation.py` — EN/FR hyperbole detector & neutral rewriter.
+- `scripts/build_product_pack.py` — Compiles validated Parent JSON into `short-*.html` + `long-*.html` (embedded specs).
+- `scripts/validate_html_template.py` — Strict validator for compiled LONG + SHORT HTML.
+- `scripts/compile_woocommerce_csv.py` — End-to-end HTML + Parent-Child WooCommerce CSV compiler + taxonomy verifier.
+- `scripts/link_store_ids.py` — 4-level deterministic Store ID matcher (EN `SKU`/`Name` & FR `UGS`/`Nom` exports).
+- `reference/schemas/` — 9 neutral V4 product pack JSON templates + `category_specs_map.json`.
+- `reference/html/` — Neutral HTML templates (`TEMPLATE_LONG.html`, `TEMPLATE_SHORT.html`, `TEMPLATE_APPLIANCE_LONG.html`, `TEMPLATE_APPLIANCE_SHORT.html`) and `Template-woocommerce-import.csv`.
+
+---
+
+## Completion Checklist
+
+A run is complete only when **all** items below succeed with exit code `0`:
+- [ ] Parent Product JSON saved with verified specs, `paired_variants`, and 3 neutral sources.
+- [ ] `audit_json_structure.py` → `[PASS]`
+- [ ] `validate_product_data.py` → `[PASS]`
+- [ ] `audit_aioseo_sentences.py` → `VERDICT: PASS` (0% > 20 words, 31–49% transitions, 0 hyperboles, valid H1).
+- [ ] `copywriting_remediation.py detect --fail-on-detect` → `0 flagged`.
+- [ ] `build_product_pack.py` + `validate_html_template.py` → `[PASS]` (`long-*.html` + `short-*.html` only).
+- [ ] `compile_woocommerce_csv.py` → `[PASS]` (Parent-Child rows, 0 duplicate SKUs).
+- [ ] *(If updating an existing store)* `link_store_ids.py` → `[PASS] 100% UNIQUE (0 duplicates)`.

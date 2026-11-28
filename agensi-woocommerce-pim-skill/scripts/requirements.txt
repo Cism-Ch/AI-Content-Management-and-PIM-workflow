@@ -1,0 +1,2 @@
+# Core scripts in agensi-woocommerce-pim-skill run on Python 3.9+ standard library only.
+# No third-party packages are required for execution.

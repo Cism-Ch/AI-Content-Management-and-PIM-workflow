@@ -1,0 +1,219 @@
+{
+  "template_version": "4.0",
+  "schema_version": "4.0",
+  "product_type": "tech",
+  "template_group": "TECH",
+  "energy_rating": "Non spécifiée (voir sur emballage constructeur)",
+  "generation_metadata": {
+    "generated_date": "{{YYYY-MM-DD}}",
+    "confidence_level": "high",
+    "language": "{{LANG_CODE_EN_OR_FR}}",
+    "store_name": "{{STORE_NAME}}",
+    "city": "{{CITY}}",
+    "currency": "{{CURRENCY}}"
+  },
+  "metadata": {
+    "target_brand": "",
+    "target_model": "",
+    "generation_date": ""
+  },
+  "product_identity": {
+    "brand": "",
+    "commercial_name": "",
+    "series": "",
+    "category": "laptop",
+    "sub_category": "",
+    "status": "available"
+  },
+  "model_numbers": {
+    "primary_sku": "",
+    "regional_variant": "Global / International",
+    "disambiguation_notes": "",
+    "verification_sources": [
+      {
+        "name": "{{BRAND}} Official Store",
+        "url": ""
+      }
+    ]
+  },
+  "sourcing": {
+    "specs_sources": [
+      {
+        "name": "",
+        "url": ""
+      }
+    ],
+    "pricing_reference": "",
+    "official_sku": ""
+  },
+  "colors": {
+    "standard": [],
+    "exclusive": [],
+    "default": ""
+  },
+  "paired_variants": [
+    {
+      "color": "",
+      "color_code": "",
+      "ram": "",
+      "storage": "",
+      "price": "{{PRICE}}",
+      "stock": "10",
+      "sku_suffix": ""
+    }
+  ],
+  "key_specifications": {
+    "processor": "",
+    "gpu": "",
+    "screen_size": "",
+    "screen_technology": "",
+    "battery_capacity": "",
+    "ram_options": [],
+    "storage_options": [],
+    "os": "",
+    "dimensions": "",
+    "weight": ""
+  },
+  "woocommerce_csv": {
+    "ID": "",
+    "Type": "variable",
+    "SKU": "[MARQUE]-[MODELE]-SKU",
+    "Name": "[MARQUE] [MODELE]",
+    "Published": "1",
+    "Visibility in catalog": "visible",
+    "In stock?": "1",
+    "Stock": "10",
+    "Regular price": "{{PRICE}}",
+    "Categories": "High-Tech > Ordinateurs > PC Portables > [MARQUE]",
+    "Tags": "[MARQUE], [MODELE], [SERIE], PC Portable, Laptop, Windows, [TAILLE_ECRAN], [PROCESSEUR], [RAM], [SSD_GO/TO], [CARTE_GRAPHIQUE], {{CITY}}, {{STORE_NAME}}",
+    "Attribute 1 name": "Color",
+    "Attribute 1 value(s)": "Couleur 1 | Couleur 2",
+    "Attribute 1 default": "Couleur 1",
+    "Attribute 1 visible": "1",
+    "Attribute 1 global": "1",
+    "Attribute 2 name": "Stockage",
+    "Attribute 2 value(s)": "256 Go | 512 Go | 1 To",
+    "Attribute 2 default": "256 Go",
+    "Attribute 2 visible": "1",
+    "Attribute 2 global": "1",
+    "Attribute 3 name": "RAM",
+    "Attribute 3 value(s)": "8 Go | 16 Go",
+    "Attribute 3 default": "8 Go",
+    "Attribute 3 visible": "1",
+    "Attribute 3 global": "1",
+    "Attribute 4 name": "Poids",
+    "Attribute 4 value(s)": "X.XXX kg",
+    "Attribute 4 default": "X.XXX kg",
+    "Attribute 4 visible": "1",
+    "Attribute 4 global": "1"
+  },
+  "short_description": {
+    "title_format": "[MARQUE] [MODELE] : TAGLINE",
+    "brand_line": "",
+    "marketing_conclusion": "",
+    "teaser": "",
+    "features": [
+      {
+        "feature": "",
+        "benefice": ""
+      },
+      {
+        "feature": "",
+        "benefice": ""
+      },
+      {
+        "feature": "",
+        "benefice": ""
+      },
+      {
+        "feature": "",
+        "benefice": ""
+      }
+    ],
+    "slogan_final": "",
+    "seo": {
+      "meta_title": "",
+      "meta_description": "",
+      "keywords": ""
+    }
+  },
+  "long_description": {
+    "seo": {
+      "focus_keyword": "",
+      "lsi_keywords": [],
+      "meta_title": "",
+      "meta_description": ""
+    },
+    "h1": "",
+    "experience_box": {
+      "box_title": "LES POINTS FORTS EN UN COUP D'ŒIL",
+      "items": [
+        {
+          "feature": "",
+          "benefice": ""
+        },
+        {
+          "feature": "",
+          "benefice": ""
+        },
+        {
+          "feature": "",
+          "benefice": ""
+        },
+        {
+          "feature": "",
+          "benefice": ""
+        }
+      ]
+    },
+    "intro_paragraph": "",
+    "sections": [
+      {
+        "h2_title": "",
+        "paragraphs": [
+          "",
+          ""
+        ]
+      },
+      {
+        "h2_title": "",
+        "paragraphs": [
+          "",
+          ""
+        ]
+      },
+      {
+        "h2_title": "",
+        "paragraphs": [
+          "",
+          ""
+        ]
+      }
+    ],
+    "full_specs": {
+      "footer": {
+        "disclaimer": "Specifications Disclaimer: Technical specifications and product visuals are provided for informational purposes based on official manufacturer documentation. Minor variations may occur depending on production batches and regional models. Please verify your selected configuration before completing your order."
+      }
+    },
+    "cta": {
+      "top_link": "#",
+      "top_label": "Back to top to order",
+      "store_link": "{{STORE_CTA_URL}}",
+      "store_label": "{{STORE_CTA_LABEL}}"
+    }
+  },
+  "sources": [
+    {
+      "name": "{{BRAND}} Official Store",
+      "url": ""
+    },
+    {
+      "name": "Generic Web Search",
+      "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}"
+    },
+    {
+      "name": "Technical Specifications Search",
+      "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}+specifications"
+    }
+  ]
+}
