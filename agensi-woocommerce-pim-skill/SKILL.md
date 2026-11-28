@@ -1,7 +1,7 @@
 ---
 name: agensi-woocommerce-pim-skill
-description: "Autonomous end-to-end WooCommerce PIM & catalog production workflow (V4 Parent-First Audit Gate): verified product intelligence sourcing, 3-persona factual & AIOSEO-compliant copywriting, blocking Python QA gates, LONG + SHORT HTML compilation with embedded specifications, Parent-Child WooCommerce CSV export, taxonomy verification, and 4-level existing store ID reconciliation."
-version: "4.0.0"
+description: "Autonomous end-to-end WooCommerce PIM & catalog production workflow (V4.1 Parent-First Audit Gate): verified product intelligence sourcing, adaptive editorial formula (compact/standard/longform/custom), 3-persona factual & AIOSEO-compliant copywriting, blocking Python QA gates, LONG + SHORT HTML compilation with embedded specifications, Parent-Child WooCommerce CSV export, taxonomy verification, and 4-level existing store ID reconciliation."
+version: "4.1.0"
 ---
 
 # WooCommerce PIM & Catalog Production Workflow (V4 — Parent-First Audit Gate)
@@ -39,6 +39,7 @@ Extract these from the user prompt if provided; otherwise apply the neutral defa
 | `city` | Optional target city/region for local-intent meta title & tags | *(omit if global)* |
 | `currency` | Price currency code (`USD`, `EUR`, etc.) | `USD` |
 | `language` | Output language for product copy & HTML labels (`en` or `fr`) | Match user request (`en` default) |
+| `editorial_preset` | Editorial word-count profile (`compact`, `standard`, `longform`, or `custom`) | `standard` (auto-adapt to user target) |
 | `taxonomy_csv` | Optional WooCommerce categories export CSV for exact category validation | *(skip if not provided)* |
 | `store_export_csv` | Optional existing WooCommerce products export CSV for Store ID linking | *(skip if not provided)* |
 
@@ -80,13 +81,29 @@ Apply the three personas sequentially when populating the Parent Product JSON:
   - *Flagship / Premium*: precision engineering, high-throughput components, durable materials.
 - **Pure Product Introduction (`intro_paragraph`)**: Focus 100% on real product capabilities and daily benefits. Do **not** include store shipping/guarantee sales pitches in `intro_paragraph`.
 
-### Persona 2 — AIOSEO TruSEO Expert
-- **Sentence Length**: **0% of sentences over 20 words** (aim for 12–18 words per sentence).
-- **Transition Words (Fixed 15/41 = 36.5% Formula)**: Maintain strictly **> 30% and < 50%** of sentences containing a natural transition word:
-  - `intro_paragraph`: 5 sentences (3 with transitions), max 100 words.
-  - `sections`: **exactly 3 H2 sections**, each with **exactly 2 paragraphs** of 6 sentences (2 transitions per paragraph, 45–60 words per paragraph).
-  - Place transitions naturally inside clauses as well as sentence starts to avoid robotic repetition; never start 3 consecutive sentences with the same word.
-- **Total Editorial Word Count**: **450–650 words** across `intro_paragraph` + 3 H2 sections (accepted validation range: 350–750 words).
+### Persona 2 — AIOSEO TruSEO Expert & Adaptive Editorial Formula Policy
+
+Because every storefront and product tier has different content depth requirements, **never force a rigid word count when the user asks for shorter or longer copy**. Instead, keep the **AIOSEO readability ratios invariant** while adapting the structural formula to the desired editorial word count (measured strictly on `intro_paragraph` + `sections[].paragraphs`, excluding the specifications table):
+
+- **Invariant Ratios**:
+  - **Sentence Length**: **0% of sentences over 20 words** (aim for **12–18 words** per sentence, ~14 words average).
+  - **Transition Word Rate**: strictly **> 30% and < 50%** (sweet spot **35%–40%**, derived dynamically as `target_transitions = round(0.365 * target_sentences)`).
+  - **Paragraph Density**: **60–95 words** per paragraph (4–6 sentences); `intro_paragraph` **60–100 words** (4–6 sentences). Never start 3 consecutive sentences with the same word.
+
+- **Pre-Calibrated Presets & Dynamic Custom Formula**:
+
+| Preset | Editorial Words (excl. specs table) | H2 Layout | Indicative Formula (`T/N`) | Recommended Use |
+| :--- | :---: | :---: | :---: | :--- |
+| **`compact`** | `300 – 450` words | `2 H2 × 2 §` *(or `3 H2 × 1 §`)* | ~`10/27` (`37.0%`) | Accessories, entry-level items, concise listings |
+| **`standard`** *(default)* | `450 – 650` words | `3 H2 × 2 §` | `15/41` (`36.6%`) | Smartphones, tablets, home appliances |
+| **`longform`** | `700 – 1000` words | `4–5 H2 × 2 §` | ~`22/60` (`36.7%`) | Flagships, laptops, high-ticket / deep SEO pages |
+| **`custom`** | User-specified `[min..max]` | `2–6 H2 × 1–3 §` | `N = round(W_mid / 14)`, `T = round(0.365 * N)` | Any explicit merchant word-count brief |
+
+- **Mandatory Formula Declaration & Live Adjustment**:
+  1. Record the chosen formula in `generation_metadata.editorial_formula` (`preset`, `target_words_min`, `target_words_max`, `target_sentences`, `target_transitions`, `sections_count`, `paragraphs_per_section`, `rationale`). All QA scripts (`audit_json_structure.py`, `audit_aioseo_sentences.py`, `validate_html_template.py --data`) **automatically inherit** these exact bounds from the JSON.
+  2. Always state the applied formula clearly in your final delivery report (e.g., `Formula: standard | 450–650 editorial words | 3 H2 × 2 § | 15/41 transitions (36.6%)`).
+  3. If the user asks to shorten or expand copy mid-workflow, update `generation_metadata.editorial_formula` and the editorial sections accordingly, then re-run the QA gate.
+
 - **Standard B Titles (No Generic "Technical Sheet / Specifications" Titles)**:
   - `short_description.seo.meta_title` (50–60 chars): `Buy [Brand] [Model] ([RAM]/[ROM]) | [Store]` (add `in [City]` if localized).
   - `long_description.seo.meta_title` (50–60 chars): `[Brand] [Model] [ROM]: [Top Spec 1] & [Top Spec 2] | [Store]`.
@@ -146,10 +163,12 @@ python <SKILL_DIR>/scripts/build_product_pack.py \
   --store-url "<https://example.com/store>" \
   --cta-label "<Visit Official Store>"
 
-python <SKILL_DIR>/scripts/validate_html_template.py --product-path "<output-dir>/<slug>"
+python <SKILL_DIR>/scripts/validate_html_template.py \
+  --product-path "<output-dir>/<slug>" \
+  --data "<path/to/parent.json>"
 ```
 
-Verify that `validate_html_template.py` prints `[PASS]` (exit code 0) and that **only** `short-<slug>.html` and `long-<slug>.html` exist (never `specs-<slug>.html`).
+Passing `--data "<path/to/parent.json>"` automatically inherits the exact `editorial_formula` word count and H2 section bounds declared in the Parent JSON (you can also pass `--preset compact|standard|longform` or explicit `--min-words`/`--max-words`). Verify that `validate_html_template.py` prints `[PASS]` (exit code 0) and that **only** `short-<slug>.html` and `long-<slug>.html` exist (never `specs-<slug>.html`).
 
 ---
 
@@ -205,11 +224,12 @@ Verify that output reports `[PASS] 100% UNIQUE (0 duplicates)` (exit code 0).
 ## Completion Checklist
 
 A run is complete only when **all** items below succeed with exit code `0`:
-- [ ] Parent Product JSON saved with verified specs, `paired_variants`, and 3 neutral sources.
+- [ ] Parent Product JSON saved with verified specs, `paired_variants`, `generation_metadata.editorial_formula`, and 3 neutral sources.
 - [ ] `audit_json_structure.py` → `[PASS]`
 - [ ] `validate_product_data.py` → `[PASS]`
-- [ ] `audit_aioseo_sentences.py` → `VERDICT: PASS` (0% > 20 words, 31–49% transitions, 0 hyperboles, valid H1).
+- [ ] `audit_aioseo_sentences.py` → `VERDICT: PASS` (0% > 20 words, 31–49% transitions, editorial words inside declared formula bounds, 0 hyperboles, valid H1).
 - [ ] `copywriting_remediation.py detect --fail-on-detect` → `0 flagged`.
-- [ ] `build_product_pack.py` + `validate_html_template.py` → `[PASS]` (`long-*.html` + `short-*.html` only).
+- [ ] `build_product_pack.py` + `validate_html_template.py --data <parent.json>` → `[PASS]` (`long-*.html` + `short-*.html` only, exact editorial word match).
 - [ ] `compile_woocommerce_csv.py` → `[PASS]` (Parent-Child rows, 0 duplicate SKUs).
 - [ ] *(If updating an existing store)* `link_store_ids.py` → `[PASS] 100% UNIQUE (0 duplicates)`.
+- [ ] Final delivery summary explicitly states the applied editorial formula (`preset`, target word range, H2 layout, and measured `T/N` ratio).

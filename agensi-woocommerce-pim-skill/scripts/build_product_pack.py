@@ -28,6 +28,10 @@ if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
 SCRIPT_DIR = Path(__file__).resolve().parent
 REFERENCE_HTML_DIR = SCRIPT_DIR.parent / "reference" / "html"
 
+STYLE_H2 = (
+    "font-size: clamp(20px, 3.5vw, 28px); font-weight: 700; color: #1d1d1f; "
+    "margin-top: 50px; margin-bottom: 20px; border-left: 5px solid #ff4800; padding-left: 15px;"
+)
 STYLE_BODY_P = "font-size: 16px; line-height: 1.75; margin-bottom: 20px;"
 
 DEFAULT_DISCLAIMER_EN = (
@@ -315,14 +319,19 @@ def build_long_html(
             f'      <li style="list-style: none !important; margin-bottom: 10px;"><strong>{feat}</strong> — {ben}{suffix}</li>'
         )
 
-    # H2 sections
+    # Dynamic H2 sections (supports 2 to 6 editorial sections with 1 to 3 paragraphs each)
     sections = ld.get("sections", [])
-    sec_replacements = {}
-    for i in range(3):
-        sec = sections[i] if i < len(sections) else {}
-        sec_replacements[f"<!-- SECTION_{i+1}_TITLE -->"] = str(sec.get("h2_title", "")).strip()
-        p_html = "\n".join(f'  <p style="{STYLE_BODY_P}">{p}</p>' for p in sec.get("paragraphs", []))
-        sec_replacements[f"<!-- SECTION_{i+1}_CONTENT -->"] = p_html
+    editorial_blocks: List[str] = []
+    for sec in sections:
+        if not isinstance(sec, dict):
+            continue
+        h2_title = str(sec.get("h2_title", "")).strip()
+        if h2_title:
+            editorial_blocks.append(f'  <h2 style="{STYLE_H2}">{h2_title}</h2>')
+        for p in sec.get("paragraphs", []):
+            if isinstance(p, str) and p.strip():
+                editorial_blocks.append(f'  <p style="{STYLE_BODY_P}">{p.strip()}</p>')
+    editorial_sections_html = "\n\n".join(editorial_blocks)
 
     # Specs header
     if group == "appliance":
@@ -364,6 +373,7 @@ def build_long_html(
         "<!-- ENERGY_LABEL -->": "Efficacité Énergétique" if lang == "fr" else "Energy Rating",
         "<!-- ENERGY_RATING -->": str(data.get("energy_rating") or ("Voir sur emballage constructeur" if lang == "fr" else "See manufacturer packaging")).strip(),
         "<!-- INTRO_PARAGRAPHE -->": str(ld.get("intro_paragraph", "")).strip(),
+        "<!-- EDITORIAL_SECTIONS -->": editorial_sections_html,
         "<!-- SPECS_HEADER_TITLE -->": specs_title,
         "<!-- SPECS_HEADER_SUBTITLE -->": specs_subtitle,
         "<!-- DYNAMIC_SPECS_TABLE -->": render_specs_table_html(specs_obj, group, lang),
@@ -379,13 +389,11 @@ def build_long_html(
         "<!-- SEO_FOCUS_KEYWORD -->": focus_kw,
         "<!-- SEO_LSI_KEYWORDS -->": ", ".join(lsi_kws),
     }
-    replacements.update(sec_replacements)
-
     for token, val in replacements.items():
         html = html.replace(token, val)
 
     # Check for leftover unreplaced placeholders
-    orphans = re.findall(r"<!-- ((?:SPEC_|VAR_|SECTION_|BOX_|TITRE_|INTRO_|CTA_|SEO_|DYNAMIC_|SOURCES_|ENERGY_)[A-Z0-9_]+) -->", html)
+    orphans = re.findall(r"<!-- ((?:SPEC_|VAR_|SECTION_|EDITORIAL_|BOX_|TITRE_|INTRO_|CTA_|SEO_|DYNAMIC_|SOURCES_|ENERGY_)[A-Z0-9_]+) -->", html)
     if orphans:
         raise ValueError(f"Unreplaced HTML placeholders remaining: {orphans}")
 

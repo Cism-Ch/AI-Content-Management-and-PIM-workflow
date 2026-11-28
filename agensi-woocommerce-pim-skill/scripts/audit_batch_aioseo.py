@@ -27,6 +27,8 @@ def main() -> None:
     parser.add_argument("--files", nargs="+", help="Explicit list of JSON files.")
     parser.add_argument("--lang", choices=["auto", "en", "fr"], default="auto", help="Language mode (default: auto).")
     parser.add_argument("--max-long-pct", type=float, default=0.0, help="Max % of sentences > 20 words (default: 0.0).")
+    parser.add_argument("--min-words", type=int, default=None, help="Override minimum editorial word count.")
+    parser.add_argument("--max-words", type=int, default=None, help="Override maximum editorial word count.")
     args = parser.parse_args()
 
     file_list = []
@@ -60,6 +62,10 @@ def main() -> None:
             "--max-long-pct",
             str(args.max_long_pct),
         ]
+        if args.min_words is not None:
+            cmd.extend(["--min-words", str(args.min_words)])
+        if args.max_words is not None:
+            cmd.extend(["--max-words", str(args.max_words)])
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         status = "PASS" if res.returncode == 0 else "FAIL"
         if res.returncode == 0:

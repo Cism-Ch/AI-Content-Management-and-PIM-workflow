@@ -113,13 +113,40 @@ def has_transition(sentence: str, lang: str) -> Tuple[bool, str | None]:
     return False, None
 
 
-def analyze_json(file_path: str, lang_opt: str = "auto", max_long_pct: float = 0.0) -> Dict[str, Any]:
+def analyze_json(
+    file_path: str,
+    lang_opt: str = "auto",
+    max_long_pct: float = 0.0,
+    min_words: int | None = None,
+    max_words: int | None = None,
+) -> Dict[str, Any]:
     with open(file_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
     long_desc = data.get("long_description", {})
     if not isinstance(long_desc, dict):
         return {"file": file_path, "pass": False, "failures": ["Missing long_description"]}
+
+    # Resolve adaptive editorial formula from JSON (CLI flags override if provided)
+    ef = data.get("generation_metadata", {}).get("editorial_formula")
+    preset_label = "unspecified"
+    declared_formula_str = "auto (ratio 31%-49%)"
+    eff_min_words = 300
+    eff_max_words = 1200
+    if isinstance(ef, dict):
+        preset_label = str(ef.get("preset", "custom")).lower()
+        if isinstance(ef.get("target_words_min"), int):
+            eff_min_words = ef["target_words_min"]
+        if isinstance(ef.get("target_words_max"), int):
+            eff_max_words = ef["target_words_max"]
+        t_sent = ef.get("target_sentences")
+        t_trans = ef.get("target_transitions")
+        if isinstance(t_sent, int) and isinstance(t_trans, int) and t_sent > 0:
+            declared_formula_str = f"{t_trans}/{t_sent} ({t_trans / t_sent * 100:.1f}%)"
+    if min_words is not None:
+        eff_min_words = min_words
+    if max_words is not None:
+        eff_max_words = max_words
 
     text_parts: List[str] = []
     if long_desc.get("intro_paragraph"):
@@ -204,6 +231,7 @@ def analyze_json(file_path: str, lang_opt: str = "auto", max_long_pct: float = 0
 
     pass_length = long_pct <= max_long_pct
     pass_transitions = 30.0 < transition_pct < 50.0
+    pass_words = eff_min_words <= total_words <= eff_max_words
     pass_hyperboles = len(hyperboles_found) == 0
     pass_h1 = len(h1_issues) == 0
 
@@ -212,6 +240,8 @@ def analyze_json(file_path: str, lang_opt: str = "auto", max_long_pct: float = 0
         failures.append(f"Sentence length: {len(long_sentences)} sentence(s) > 20 words ({long_pct:.1f}% > {max_long_pct:.1f}% max).")
     if not pass_transitions:
         failures.append(f"Transition rate: {transition_pct:.1f}% ({len(transitions_found)}/{total_sentences}) must be strictly between 30% and 50%.")
+    if not pass_words:
+        failures.append(f"Editorial word count: {total_words} words outside target range [{eff_min_words}..{eff_max_words}] (preset={preset_label}).")
     if not pass_hyperboles:
         terms = sorted({h["term"].lower() for h in hyperboles_found})
         failures.append(f"Hyperboles detected ({len(hyperboles_found)}): {', '.join(terms)}.")
@@ -226,17 +256,18 @@ def analyze_json(file_path: str, lang_opt: str = "auto", max_long_pct: float = 0
 
     print("=" * 70)
     print(f"  AIOSEO AUDIT ({lang.upper()}) — {model}")
+    print(f"  Formula         : preset={preset_label} | declared={declared_formula_str} | measured={len(transitions_found)}/{total_sentences} ({transition_pct:.1f}%)")
     print("=" * 70)
     print(f"  [{'OK' if pass_length else 'FAIL'}] Sentence Length : {len(long_sentences)}/{total_sentences} > 20 words ({long_pct:.1f}%, max {max_long_pct:.1f}%)")
     for idx, wc, s in long_sentences:
         print(f"         [{idx}] {wc} words -> {s[:90]}")
     print(f"  [{'OK' if pass_transitions else 'FAIL'}] Transitions     : {len(transitions_found)}/{total_sentences} ({transition_pct:.1f}%, target 31%-49%)")
+    print(f"  [{'OK' if pass_words else 'FAIL'}] Editorial Words : {total_words} words (target [{eff_min_words}..{eff_max_words}], {total_sentences} sentences)")
     print(f"  [{'OK' if pass_hyperboles else 'FAIL'}] Hyperboles      : {len(hyperboles_found)} detected (max 0)")
     for h in hyperboles_found:
         print(f"         [{h['field']}] '{h['term']}'")
     print(f"  [{'OK' if pass_h1 else 'FAIL'}] H1 Standard B   : {h1_val}")
     print(f"  [{'OK' if not consecutive_issues else 'WARN'}] Consecutive     : {len(consecutive_issues)} run(s) of 3+ identical openers")
-    print(f"  [INFO] Editorial words : {total_words} words across {total_sentences} sentences")
     if failures:
         print("  VERDICT: FAIL")
         for fl in failures:
@@ -249,6 +280,7 @@ def analyze_json(file_path: str, lang_opt: str = "auto", max_long_pct: float = 0
         "file": file_path,
         "model": model,
         "lang": lang,
+        "preset": preset_label,
         "total_sentences": total_sentences,
         "total_words": total_words,
         "long_pct": long_pct,
@@ -259,10 +291,12 @@ def analyze_json(file_path: str, lang_opt: str = "auto", max_long_pct: float = 0
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Audit AIOSEO sentence length, transitions, hyperboles & H1 (EN/FR).")
+    parser = argparse.ArgumentParser(description="Audit AIOSEO sentence length, transitions, word count, hyperboles & H1 (EN/FR).")
     parser.add_argument("target", help="Path to a JSON file or directory.")
     parser.add_argument("--lang", choices=["auto", "en", "fr"], default="auto", help="Content language (default: auto).")
     parser.add_argument("--max-long-pct", type=float, default=0.0, help="Max percentage of sentences > 20 words (default: 0.0).")
+    parser.add_argument("--min-words", type=int, default=None, help="Override minimum editorial word count.")
+    parser.add_argument("--max-words", type=int, default=None, help="Override maximum editorial word count.")
     args = parser.parse_args()
 
     files = []
@@ -283,7 +317,13 @@ def main() -> None:
 
     all_ok = True
     for fp in files:
-        res = analyze_json(fp, lang_opt=args.lang, max_long_pct=args.max_long_pct)
+        res = analyze_json(
+            fp,
+            lang_opt=args.lang,
+            max_long_pct=args.max_long_pct,
+            min_words=args.min_words,
+            max_words=args.max_words,
+        )
         if not res["pass"]:
             all_ok = False
 

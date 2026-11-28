@@ -83,6 +83,10 @@ def audit_file(
     filepath: str,
     required_tags: List[str] | None = None,
     fix_disclaimer: bool = False,
+    min_sections: int = 2,
+    max_sections: int = 6,
+    min_paras: int = 1,
+    max_paras: int = 3,
 ) -> Dict[str, Any]:
     rel_path = os.path.relpath(filepath)
     issues: List[str] = []
@@ -107,8 +111,36 @@ def audit_file(
     version = str(data.get("template_version") or data.get("schema_version") or "").strip()
     if not version:
         issues.append("Missing schema version ('template_version' or 'schema_version').")
-    elif version not in ("4.0", "3.4"):
-        issues.append(f"Unsupported version '{version}' (expected '4.0' or '3.4').")
+    elif version not in ("4.1", "4.0", "3.4"):
+        issues.append(f"Unsupported version '{version}' (expected '4.1', '4.0', or '3.4').")
+
+    # 2b. Optional adaptive editorial_formula validation
+    expected_sections: int | None = None
+    expected_paras: int | None = None
+    ef = data.get("generation_metadata", {}).get("editorial_formula")
+    if ef is not None:
+        if not isinstance(ef, dict):
+            issues.append("'generation_metadata.editorial_formula' must be an object.")
+        else:
+            preset = str(ef.get("preset", "")).strip().lower()
+            if preset not in ("compact", "standard", "longform", "custom"):
+                issues.append(f"Invalid editorial_formula.preset '{preset}' (expected compact|standard|longform|custom).")
+            w_min = ef.get("target_words_min")
+            w_max = ef.get("target_words_max")
+            if not isinstance(w_min, int) or not isinstance(w_max, int) or w_min <= 0 or w_min >= w_max:
+                issues.append("editorial_formula requires valid integers 'target_words_min' < 'target_words_max'.")
+            if isinstance(ef.get("sections_count"), int):
+                expected_sections = ef["sections_count"]
+                if not (min_sections <= expected_sections <= max_sections):
+                    issues.append(
+                        f"editorial_formula.sections_count ({expected_sections}) out of allowed range [{min_sections}..{max_sections}]."
+                    )
+            if isinstance(ef.get("paragraphs_per_section"), int):
+                expected_paras = ef["paragraphs_per_section"]
+                if not (min_paras <= expected_paras <= max_paras):
+                    issues.append(
+                        f"editorial_formula.paragraphs_per_section ({expected_paras}) out of allowed range [{min_paras}..{max_paras}]."
+                    )
 
     # 3. long_description
     long_desc = data.get("long_description")
@@ -140,12 +172,17 @@ def audit_file(
                         issues.append(f"'experience_box.items[{idx}]' must have non-empty 'feature' and 'benefice'/'benefit'.")
 
         sections = long_desc.get("sections")
-        if not isinstance(sections, list) or len(sections) != 3:
+        if not isinstance(sections, list) or not (min_sections <= len(sections) <= max_sections):
             issues.append(
-                f"'long_description.sections' must contain exactly 3 H2 sections "
+                f"'long_description.sections' must contain between {min_sections} and {max_sections} H2 sections "
                 f"(found {len(sections) if isinstance(sections, list) else 0})."
             )
         else:
+            if expected_sections is not None and len(sections) != expected_sections:
+                issues.append(
+                    f"Section count mismatch: found {len(sections)} H2 sections, "
+                    f"but editorial_formula.sections_count declares {expected_sections}."
+                )
             for s_idx, sec in enumerate(sections, 1):
                 if not isinstance(sec, dict):
                     issues.append(f"Section {s_idx} must be an object.")
@@ -155,12 +192,17 @@ def audit_file(
                 elif not sec.get("h2_title"):
                     issues.append(f"Section {s_idx} missing 'h2_title'.")
                 paras = sec.get("paragraphs")
-                if not isinstance(paras, list) or len(paras) != 2:
+                if not isinstance(paras, list) or not (min_paras <= len(paras) <= max_paras):
                     issues.append(
-                        f"Section {s_idx} must contain exactly 2 paragraphs "
+                        f"Section {s_idx} must contain between {min_paras} and {max_paras} paragraphs "
                         f"(found {len(paras) if isinstance(paras, list) else 0})."
                     )
                 else:
+                    if expected_paras is not None and len(paras) != expected_paras:
+                        issues.append(
+                            f"Section {s_idx} has {len(paras)} paragraph(s), "
+                            f"but editorial_formula.paragraphs_per_section declares {expected_paras}."
+                        )
                     for p_idx, para in enumerate(paras, 1):
                         if not isinstance(para, str) or len(para.strip()) < 20:
                             issues.append(f"Section {s_idx} paragraph {p_idx} is missing or too short.")
@@ -337,6 +379,10 @@ def main() -> None:
     parser.add_argument("--dir", default="", help="Directory to audit recursively.")
     parser.add_argument("--files", nargs="+", help="Explicit list of JSON files to audit.")
     parser.add_argument("--required-tags", default="", help="Comma-separated list of mandatory WooCommerce tags.")
+    parser.add_argument("--min-sections", type=int, default=2, help="Minimum allowed H2 sections (default: 2).")
+    parser.add_argument("--max-sections", type=int, default=6, help="Maximum allowed H2 sections (default: 6).")
+    parser.add_argument("--min-paras", type=int, default=1, help="Minimum paragraphs per section (default: 1).")
+    parser.add_argument("--max-paras", type=int, default=3, help="Maximum paragraphs per section (default: 3).")
     parser.add_argument("--fix-disclaimer", action="store_true", help="Auto-insert default disclaimer if missing.")
     args = parser.parse_args()
 
@@ -368,7 +414,15 @@ def main() -> None:
     pass_count = 0
     fail_count = 0
     for idx, fp in enumerate(targets, 1):
-        res = audit_file(fp, required_tags=req_tags, fix_disclaimer=args.fix_disclaimer)
+        res = audit_file(
+            fp,
+            required_tags=req_tags,
+            fix_disclaimer=args.fix_disclaimer,
+            min_sections=args.min_sections,
+            max_sections=args.max_sections,
+            min_paras=args.min_paras,
+            max_paras=args.max_paras,
+        )
         if res["status"] == "PASS":
             pass_count += 1
             warn_s = f" ({len(res['warnings'])} warning(s))" if res["warnings"] else ""

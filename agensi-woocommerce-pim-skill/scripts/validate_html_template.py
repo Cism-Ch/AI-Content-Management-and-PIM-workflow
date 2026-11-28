@@ -1,33 +1,45 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-validate_html_template.py — Strict HTML Validator for compiled V4 LONG + SHORT files.
+validate_html_template.py — Strict HTML Validator for compiled V4.1 LONG + SHORT files.
 
 Validates:
-  - short-*.html: clean WooCommerce HTML (<p><strong>...</strong></p>, teaser <p>, <ul> with >=3 <li>, <em> slogan, no buy buttons, no div#product-*)
-  - long-*.html:  <div id="product-long-description">, styled <h1>, 3 styled <h2> editorial sections,
-                  embedded <table class="product-specs-table"> with >=4 sections and zero "N/A" cells,
+  - short-*.html: clean WooCommerce HTML (<p><strong>...</strong></p>, teaser <p>, <ul> with >=3 <li>,
+                  <em> slogan, no div#product-*, AIOSEO metadata comment)
+  - long-*.html:  <div id="product-long-description">, styled <h1>, >= min_sections styled editorial <h2>,
+                  embedded <table class="product-specs-table"> with >=4 grouped sections & zero "N/A" cells,
                   sources footer + disclaimer, 2 CTA buttons (#ff4800 and #1d1d1f), zero unreplaced placeholders,
-                  zero forbidden third-party review URLs, editorial word count within 350-750 words.
+                  zero forbidden third-party review URLs, and EXACT editorial word count (intro + section <p>
+                  paragraphs only, identical to audit_aioseo_sentences.py) within preset or JSON formula bounds.
 
-No separate specs-*.html file is expected (specs are embedded inside long-*.html).
+Supports adaptive presets (`compact`, `standard`, `longform`) or automatic inheritance via `--data <parent.json>`.
+No separate specs-*.html file is allowed (specs must be embedded inside long-*.html).
 
 Usage:
   python scripts/validate_html_template.py --product-path "out/acme-phone"
+  python scripts/validate_html_template.py --product-path "out/acme-phone" --data "product-data/acme-phone.json"
+  python scripts/validate_html_template.py --product-path "out/acme-phone" --preset compact
 """
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
-from typing import List
+from typing import List, Optional, Tuple
 
 if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 FORBIDDEN_CELL_VALUES = [r"\bN/?A\b", r"\bTBD\b", r"\bTODO\b", r"\{\{[^}]+\}\}"]
-FORBIDDEN_DOMAINS = ["gsmarena.com", "lesnumeriques.com", "frandroid.com", "kimovil.com", "versus.com"]
+FORBIDDEN_DOMAINS = ["gsmarena.com", "lesnumeriques.com", "frandroid.com", "kimovil.com", "versus.com", "nanoreview.net"]
+
+PRESET_BOUNDS = {
+    "compact": (300, 450, 2),
+    "standard": (450, 650, 3),
+    "longform": (700, 1000, 4),
+}
 
 
 def validate_short_html(html: str) -> List[str]:
@@ -57,17 +69,59 @@ def validate_short_html(html: str) -> List[str]:
     return errors
 
 
-def validate_long_html(html: str, min_words: int = 350, max_words: int = 750) -> List[str]:
+def count_editorial_words_in_long_html(html: str) -> int:
+    """
+    Counts strictly the editorial body paragraphs (intro <p> + section <p> paragraphs),
+    stripping comments, H1, dark experience box, the entire specs-container (table + sources + disclaimer),
+    H2 headings, and the CTA container — matching audit_aioseo_sentences.py word-for-word.
+    """
+    visible = re.sub(r"<!--.*?-->", "", html, flags=re.DOTALL)
+    # Remove specs-container cleanly all the way up to the CTA flex container
+    no_specs = re.sub(
+        r'<div[^>]*class="[^"]*specs-container[^"]*"[^>]*>.*?(?=<div[^>]*display:\s*flex)',
+        "",
+        visible,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+    # Remove dark experience box
+    no_box = re.sub(
+        r"<div[^>]*background-color:\s*#1d1d1f.*?</div>",
+        "",
+        no_specs,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+    # Remove CTA container
+    no_cta = re.sub(
+        r"<div[^>]*display:\s*flex.*?</div>",
+        "",
+        no_box,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+    # Extract strictly editorial <p> tags (intro + section paragraphs)
+    paragraphs = re.findall(r"<p[^>]*>(.*?)</p>", no_cta, flags=re.DOTALL | re.IGNORECASE)
+    plain = " ".join(re.sub(r"<[^>]+>", " ", p) for p in paragraphs)
+    words = [w for w in plain.split() if w and not re.match(r"^[.,;:!?()\-–—]+$", w)]
+    return len(words)
+
+
+def validate_long_html(
+    html: str,
+    min_words: int = 300,
+    max_words: int = 1000,
+    min_sections: int = 2,
+) -> Tuple[List[str], int]:
     errors: List[str] = []
 
     if not re.search(r'<div[^>]*id="product-long-description"', html):
         errors.append('LONG: Missing root <div id="product-long-description">.')
-    if not re.search(r"<h1[^>]*style=\"[^\"]*font-size:", html):
+    if not re.search(r'<h1[^>]*style="[^"]*font-size:', html):
         errors.append("LONG: Missing styled <h1>.")
 
-    h2_matches = re.findall(r'<h2[^>]*border-left:\s*5px\s+solid\s+#ff4800', html, re.IGNORECASE)
-    if len(h2_matches) < 3:
-        errors.append(f"LONG: Expected at least 3 styled editorial <h2> headings (found {len(h2_matches)}).")
+    # Count editorial H2 headings strictly outside specs-container
+    before_specs = re.split(r'<div[^>]*class="[^"]*specs-container[^"]*"', html, maxsplit=1)[0]
+    h2_matches = re.findall(r"<h2[^>]*border-left:\s*5px\s+solid\s+#ff4800", before_specs, re.IGNORECASE)
+    if len(h2_matches) < min_sections:
+        errors.append(f"LONG: Expected at least {min_sections} styled editorial <h2> headings (found {len(h2_matches)}).")
 
     # Embedded specifications table
     table_match = re.search(r'<table[^>]*class="product-specs-table"[^>]*>.*?</table>', html, re.DOTALL)
@@ -102,7 +156,10 @@ def validate_long_html(html: str, min_words: int = 350, max_words: int = 750) ->
             errors.append("LONG: Secondary CTA button must use #1d1d1f.")
 
     # Unreplaced placeholders & forbidden domains
-    orphans = re.findall(r"<!-- ((?:SPEC_|VAR_|SECTION_|BOX_|TITRE_|INTRO_|CTA_|SEO_|DYNAMIC_|SOURCES_|ENERGY_)[A-Z0-9_]+) -->", html)
+    orphans = re.findall(
+        r"<!-- ((?:SPEC_|VAR_|SECTION_|EDITORIAL_|BOX_|TITRE_|INTRO_|CTA_|SEO_|DYNAMIC_|SOURCES_|ENERGY_)[A-Z0-9_]+) -->",
+        html,
+    )
     if orphans:
         errors.append(f"LONG: Unreplaced HTML comment placeholder(s): {orphans}.")
     visible_no_comments = re.sub(r"<!--.*?-->", "", html, flags=re.DOTALL)
@@ -112,33 +169,73 @@ def validate_long_html(html: str, min_words: int = 350, max_words: int = 750) ->
         if dom in visible_no_comments.lower():
             errors.append(f"LONG: Forbidden third-party domain '{dom}' found in visible HTML.")
 
-    # Editorial word count (excluding specs container, dark experience box, CTA, H1)
-    ed = visible_no_comments
-    ed = re.sub(r'<div[^>]*class="specs-container".*?</div>\s*</div>', "", ed, flags=re.DOTALL)
-    ed = re.sub(r"<table[^>]*>.*?</table>", "", ed, flags=re.DOTALL)
-    ed = re.sub(r"<div[^>]*background-color:\s*#1d1d1f.*?</div>", "", ed, flags=re.DOTALL | re.IGNORECASE)
-    ed = re.sub(r"<div[^>]*display:\s*flex.*?</div>", "", ed, flags=re.DOTALL | re.IGNORECASE)
-    ed = re.sub(r"<h1[^>]*>.*?</h1>", "", ed, flags=re.DOTALL | re.IGNORECASE)
-    words = [w for w in re.sub(r"<[^>]+>", " ", ed).split() if w]
-    if not (min_words <= len(words) <= max_words):
-        errors.append(f"LONG: Editorial word count is {len(words)} (expected between {min_words} and {max_words}).")
+    editorial_words = count_editorial_words_in_long_html(html)
+    if not (min_words <= editorial_words <= max_words):
+        errors.append(f"LONG: Editorial word count is {editorial_words} (expected [{min_words}..{max_words}]).")
 
     if "<!-- AIOSEO METADATA:" not in html:
         errors.append("LONG: Missing <!-- AIOSEO METADATA --> block.")
-    return errors
+    return errors, editorial_words
+
+
+def resolve_bounds(
+    preset: Optional[str],
+    data_path: Optional[str],
+    min_words: Optional[int],
+    max_words: Optional[int],
+    min_sections: Optional[int],
+) -> Tuple[int, int, int, str]:
+    eff_min, eff_max, eff_sec, label = 300, 1000, 2, "flexible"
+
+    if data_path:
+        p = Path(data_path)
+        if p.is_file():
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            ef = raw.get("generation_metadata", {}).get("editorial_formula")
+            if isinstance(ef, dict):
+                p_name = str(ef.get("preset", "custom")).lower()
+                if p_name in PRESET_BOUNDS:
+                    eff_min, eff_max, eff_sec = PRESET_BOUNDS[p_name]
+                if isinstance(ef.get("target_words_min"), int):
+                    eff_min = ef["target_words_min"]
+                if isinstance(ef.get("target_words_max"), int):
+                    eff_max = ef["target_words_max"]
+                if isinstance(ef.get("sections_count"), int):
+                    eff_sec = ef["sections_count"]
+                label = f"json:{p_name}"
+
+    if preset and preset in PRESET_BOUNDS:
+        eff_min, eff_max, eff_sec = PRESET_BOUNDS[preset]
+        label = f"preset:{preset}"
+
+    if min_words is not None:
+        eff_min = min_words
+    if max_words is not None:
+        eff_max = max_words
+    if min_sections is not None:
+        eff_sec = min_sections
+
+    return eff_min, eff_max, eff_sec, label
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Validate compiled V4 short-*.html and long-*.html templates.")
+    parser = argparse.ArgumentParser(description="Validate compiled V4.1 short-*.html and long-*.html templates.")
     parser.add_argument("--product-path", required=True, help="Directory containing compiled short-*.html and long-*.html.")
-    parser.add_argument("--min-words", type=int, default=350, help="Minimum editorial word count for long HTML (default: 350).")
-    parser.add_argument("--max-words", type=int, default=750, help="Maximum editorial word count for long HTML (default: 750).")
+    parser.add_argument("--data", default=None, help="Optional Parent Product JSON path to auto-inherit editorial_formula bounds.")
+    parser.add_argument("--preset", choices=["compact", "standard", "longform"], default=None, help="Word count & section preset.")
+    parser.add_argument("--min-words", type=int, default=None, help="Override minimum editorial word count.")
+    parser.add_argument("--max-words", type=int, default=None, help="Override maximum editorial word count.")
+    parser.add_argument("--min-sections", type=int, default=None, help="Override minimum editorial H2 sections (default: 2).")
     args = parser.parse_args()
 
     pdir = Path(args.product_path)
     if not pdir.is_dir():
         print(f"[ERROR] Directory not found: {pdir}")
         sys.exit(2)
+
+    eff_min, eff_max, eff_sec, label = resolve_bounds(
+        args.preset, args.data, args.min_words, args.max_words, args.min_sections
+    )
 
     short_files = sorted(pdir.glob("short-*.html"))
     long_files = sorted(pdir.glob("long-*.html"))
@@ -150,25 +247,37 @@ def main() -> None:
     if not long_files:
         all_errors.append(f"No long-*.html file found in {pdir}")
     if specs_files:
-        all_errors.append(f"Deprecated standalone specs-*.html detected ({[f.name for f in specs_files]}): specs must be embedded inside long-*.html only.")
+        all_errors.append(
+            f"Deprecated standalone specs-*.html detected ({[f.name for f in specs_files]}): "
+            "specs must be embedded inside long-*.html only."
+        )
 
     for sf in short_files:
-        errs = validate_short_html(sf.read_text(encoding="utf-8"))
-        for e in errs:
+        for e in validate_short_html(sf.read_text(encoding="utf-8")):
             all_errors.append(f"[{sf.name}] {e}")
 
+    word_counts = []
     for lf in long_files:
-        errs = validate_long_html(lf.read_text(encoding="utf-8"), min_words=args.min_words, max_words=args.max_words)
+        errs, wc = validate_long_html(
+            lf.read_text(encoding="utf-8"),
+            min_words=eff_min,
+            max_words=eff_max,
+            min_sections=eff_sec,
+        )
+        word_counts.append(f"{lf.name}={wc}w")
         for e in errs:
             all_errors.append(f"[{lf.name}] {e}")
 
     if all_errors:
-        print(f"[FAIL] HTML Validation failed with {len(all_errors)} error(s):")
+        print(f"[FAIL] HTML Validation ({label}, words=[{eff_min}..{eff_max}], min_H2={eff_sec}) failed with {len(all_errors)} error(s):")
         for err in all_errors:
             print(f"  - {err}")
         sys.exit(1)
 
-    print(f"[PASS] HTML Validation succeeded for {len(short_files)} short + {len(long_files)} long file(s) in {pdir}")
+    print(
+        f"[PASS] HTML Validation ({label}, words=[{eff_min}..{eff_max}], min_H2={eff_sec}) succeeded: "
+        f"{', '.join(word_counts)} in {pdir}"
+    )
     sys.exit(0)
 
 
