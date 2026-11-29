@@ -3,7 +3,7 @@
   "schema_version": "4.4",
   "product_type": "tech",
   "template_group": "TECH",
-  "energy_rating": "Non spécifiée (voir sur emballage constructeur)",
+  "energy_rating": "Not specified (see manufacturer packaging)",
   "generation_metadata": {
     "generated_date": "{{YYYY-MM-DD}}",
     "confidence_level": "high",
@@ -93,15 +93,15 @@
   "woocommerce_csv": {
     "ID": "",
     "Type": "variable",
-    "SKU": "[MARQUE]-[MODELE]-SKU",
-    "Name": "[MARQUE] [MODELE]",
+    "SKU": "[BRAND]-[MODEL]-SKU",
+    "Name": "[BRAND] [MODEL]",
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
     "Stock": "",
     "Regular price": "{{PRICE}}",
     "Categories": "",
-    "Tags": "[MARQUE], [MODELE], [SERIE], Audio, [TYPOLOGIE_ECOUTEURS/CASQUE/ENCEINTE], Bluetooth, [AUTONOMIE_H], [REDUCTION_BRUIT_ANC], [ETANCHEITE], {{CITY}}, {{STORE_NAME}}",
+    "Tags": "[BRAND], [MODEL], [SERIES], Audio, [TYPE_EARBUDS/HEADPHONES/SPEAKER], Bluetooth, [BATTERY_LIFE_H], [NOISE_CANCELLATION_ANC], [WATER_RESISTANCE], {{CITY}}, {{STORE_NAME}}",
     "Attribute 1 name": "Color",
     "Attribute 1 value(s)": "",
     "Attribute 1 default": "",
@@ -114,26 +114,26 @@
     "Attribute 4 global": "0"
   },
   "short_description": {
-    "title_format": "[MARQUE] [MODELE] : TAGLINE",
+    "title_format": "[BRAND] [MODEL] : TAGLINE",
     "brand_line": "",
     "marketing_conclusion": "",
     "teaser": "",
     "features": [
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       }
     ],
     "slogan_final": "",
@@ -156,19 +156,19 @@
       "items": [
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         }
       ]
     },
@@ -198,44 +198,44 @@
     ],
     "full_specs": {
       "header": {
-        "title": "Fiche Technique : [MARQUE] [MODELE]",
-        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+        "title": "Technical Specifications : [BRAND] [MODEL]",
+        "subtitle": "Hardware specifications of the [BRAND] [MODEL]."
       },
       "sections": [
         {
-          "name": "Design & Ergonomie",
+          "name": "Design & Ergonomics",
           "rows": [
             {
               "label": "Type",
               "valeur": ""
             },
             {
-              "label": "Poids",
+              "label": "Weight",
               "valeur": ""
             },
             {
-              "label": "Étanchéité",
+              "label": "Water & Dust Resistance",
               "valeur": ""
             },
             {
-              "label": "Coloris",
+              "label": "Colors",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Audio & Micros",
+          "name": "Audio & Microphones",
           "rows": [
             {
-              "label": "Transducteurs",
+              "label": "Drivers",
               "valeur": ""
             },
             {
-              "label": "Réduction de bruit",
+              "label": "Noise Cancellation",
               "valeur": ""
             },
             {
-              "label": "Codecs Audio",
+              "label": "Audio Codecs",
               "valeur": ""
             },
             {
@@ -245,24 +245,24 @@
           ]
         },
         {
-          "name": "Batterie & Charge",
+          "name": "Battery & Charging",
           "rows": [
             {
-              "label": "Autonomie",
+              "label": "Battery Life",
               "valeur": ""
             },
             {
-              "label": "Boîtier / Capacité",
+              "label": "Charging Case / Capacity",
               "valeur": ""
             },
             {
-              "label": "Charge Filaire / Sans-fil",
+              "label": "Wired / Wireless Charging",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Connectivité",
+          "name": "Connectivity",
           "rows": [
             {
               "label": "Bluetooth",
@@ -273,7 +273,7 @@
               "valeur": ""
             },
             {
-              "label": "Compatibilité",
+              "label": "Compatibility",
               "valeur": ""
             }
           ]

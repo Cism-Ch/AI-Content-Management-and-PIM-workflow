@@ -3,7 +3,7 @@
   "schema_version": "4.4",
   "product_type": "tech",
   "template_group": "TECH",
-  "energy_rating": "Non spécifiée (voir sur emballage constructeur)",
+  "energy_rating": "Not specified (see manufacturer packaging)",
   "generation_metadata": {
     "generated_date": "{{YYYY-MM-DD}}",
     "confidence_level": "high",
@@ -92,28 +92,28 @@
   "woocommerce_csv": {
     "ID": "",
     "Type": "variable",
-    "SKU": "[MARQUE]-[MODELE]-SKU",
-    "Name": "[MARQUE] [MODELE]",
+    "SKU": "[BRAND]-[MODEL]-SKU",
+    "Name": "[BRAND] [MODEL]",
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
     "Stock": "",
     "Regular price": "{{PRICE}}",
-    "Categories": "High-Tech > Ordinateurs > PC Portables > [MARQUE]",
-    "Tags": "[MARQUE], [MODELE], [SERIE], PC Portable, Laptop, Windows, [TAILLE_ECRAN], [PROCESSEUR], [RAM], [SSD_GO/TO], [CARTE_GRAPHIQUE], {{CITY}}, {{STORE_NAME}}",
+    "Categories": "Electronics > Computers > Laptops > [BRAND]",
+    "Tags": "[BRAND], [MODEL], [SERIES], Laptop, Notebook, Windows, [SCREEN_SIZE], [PROCESSOR], [RAM], [SSD_GB/TB], [GRAPHICS_CARD], {{CITY}}, {{STORE_NAME}}",
     "Attribute 1 name": "Color",
-    "Attribute 1 value(s)": "Couleur 1 | Couleur 2",
-    "Attribute 1 default": "Couleur 1",
+    "Attribute 1 value(s)": "Color 1 | Color 2",
+    "Attribute 1 default": "Color 1",
     "Attribute 1 visible": "1",
     "Attribute 1 global": "1",
-    "Attribute 2 name": "Stockage",
-    "Attribute 2 value(s)": "256 Go | 512 Go | 1 To",
-    "Attribute 2 default": "256 Go",
+    "Attribute 2 name": "Storage",
+    "Attribute 2 value(s)": "256 GB | 512 GB | 1 TB",
+    "Attribute 2 default": "256 GB",
     "Attribute 2 visible": "1",
     "Attribute 2 global": "1",
     "Attribute 3 name": "RAM",
-    "Attribute 3 value(s)": "8 Go | 16 Go",
-    "Attribute 3 default": "8 Go",
+    "Attribute 3 value(s)": "8 GB | 16 GB",
+    "Attribute 3 default": "8 GB",
     "Attribute 3 visible": "1",
     "Attribute 3 global": "1",
     "Attribute 4 name": "",
@@ -123,26 +123,26 @@
     "Attribute 4 global": "0"
   },
   "short_description": {
-    "title_format": "[MARQUE] [MODELE] : TAGLINE",
+    "title_format": "[BRAND] [MODEL] : TAGLINE",
     "brand_line": "",
     "marketing_conclusion": "",
     "teaser": "",
     "features": [
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       }
     ],
     "slogan_final": "",
@@ -161,23 +161,23 @@
     },
     "h1": "",
     "experience_box": {
-      "box_title": "LES POINTS FORTS EN UN COUP D'ŒIL",
+      "box_title": "KEY HIGHLIGHTS AT A GLANCE",
       "items": [
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         }
       ]
     },
@@ -207,92 +207,92 @@
     ],
     "full_specs": {
       "header": {
-        "title": "Fiche Technique : [MARQUE] [MODELE]",
-        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+        "title": "Technical Specifications : [BRAND] [MODEL]",
+        "subtitle": "Hardware specifications of the [BRAND] [MODEL]."
       },
       "sections": [
         {
-          "name": "Design & Châssis",
+          "name": "Design & Chassis",
           "rows": [
             {
               "label": "Dimensions",
               "valeur": ""
             },
             {
-              "label": "Poids",
+              "label": "Weight",
               "valeur": ""
             },
             {
-              "label": "Matériaux",
+              "label": "Materials",
               "valeur": ""
             },
             {
-              "label": "Coloris",
+              "label": "Colors",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Écran",
+          "name": "Display",
           "rows": [
             {
-              "label": "Taille",
+              "label": "Size",
               "valeur": ""
             },
             {
-              "label": "Technologie",
+              "label": "Technology",
               "valeur": ""
             },
             {
-              "label": "Définition",
+              "label": "Resolution",
               "valeur": ""
             },
             {
-              "label": "Rafraîchissement",
+              "label": "Refresh Rate",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Performances",
+          "name": "Performance",
           "rows": [
             {
-              "label": "Processeur (CPU)",
+              "label": "Processor (CPU)",
               "valeur": ""
             },
             {
-              "label": "Carte Graphique (GPU)",
+              "label": "Graphics Card (GPU)",
               "valeur": ""
             },
             {
-              "label": "Mémoire vive (RAM)",
+              "label": "Memory (RAM)",
               "valeur": ""
             },
             {
-              "label": "Stockage (SSD)",
+              "label": "Storage (SSD)",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Batterie & Charge",
+          "name": "Battery & Charging",
           "rows": [
             {
-              "label": "Capacité batterie",
+              "label": "Battery Capacity",
               "valeur": ""
             },
             {
-              "label": "Chargeur inclus",
+              "label": "Included Charger",
               "valeur": ""
             },
             {
-              "label": "Autonomie annoncée",
+              "label": "Rated Battery Life",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Connectique & Multimédia",
+          "name": "Ports & Multimedia",
           "rows": [
             {
               "label": "Ports",
@@ -307,16 +307,16 @@
               "valeur": ""
             },
             {
-              "label": "Clavier & Sécurité",
+              "label": "Keyboard & Security",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Système",
+          "name": "System",
           "rows": [
             {
-              "label": "Système d'exploitation",
+              "label": "Operating System",
               "valeur": ""
             }
           ]

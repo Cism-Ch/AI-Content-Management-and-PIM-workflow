@@ -3,7 +3,7 @@
   "schema_version": "4.4",
   "product_type": "tech",
   "template_group": "TECH",
-  "energy_rating": "Non spécifiée (voir sur emballage constructeur)",
+  "energy_rating": "Not specified (see manufacturer packaging)",
   "generation_metadata": {
     "generated_date": "{{YYYY-MM-DD}}",
     "confidence_level": "high",
@@ -87,21 +87,21 @@
   "woocommerce_csv": {
     "ID": "",
     "Type": "variable",
-    "SKU": "[MARQUE]-[MODELE]-SKU",
-    "Name": "[MARQUE] [MODELE]",
+    "SKU": "[BRAND]-[MODEL]-SKU",
+    "Name": "[BRAND] [MODEL]",
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
     "Stock": "",
     "Regular price": "{{PRICE}}",
     "Categories": "",
-    "Tags": "[MARQUE], [MODELE], [SERIE], PC Bureau, Ordinateur de Bureau, [TYPOLOGIE_MINI_PC/TOUR], [PROCESSEUR], [RAM], [SSD_GO/TO], [CARTE_GRAPHIQUE], {{CITY}}, {{STORE_NAME}}",
+    "Tags": "[BRAND], [MODEL], [SERIES], Desktop PC, Desktop Computer, [TYPE_MINI_PC/TOWER], [PROCESSOR], [RAM], [SSD_GB/TB], [GRAPHICS_CARD], {{CITY}}, {{STORE_NAME}}",
     "Attribute 1 name": "Color",
     "Attribute 1 value(s)": "",
     "Attribute 1 default": "",
     "Attribute 1 visible": "1",
     "Attribute 1 global": "1",
-    "Attribute 2 name": "Stockage",
+    "Attribute 2 name": "Storage",
     "Attribute 2 value(s)": "",
     "Attribute 2 default": "",
     "Attribute 2 visible": "1",
@@ -118,26 +118,26 @@
     "Attribute 4 global": "0"
   },
   "short_description": {
-    "title_format": "[MARQUE] [MODELE] : TAGLINE",
+    "title_format": "[BRAND] [MODEL] : TAGLINE",
     "brand_line": "",
     "marketing_conclusion": "",
     "teaser": "",
     "features": [
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       }
     ],
     "slogan_final": "",
@@ -160,19 +160,19 @@
       "items": [
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         }
       ]
     },
@@ -202,53 +202,53 @@
     ],
     "full_specs": {
       "header": {
-        "title": "Fiche Technique : [MARQUE] [MODELE]",
-        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+        "title": "Technical Specifications : [BRAND] [MODEL]",
+        "subtitle": "Hardware specifications of the [BRAND] [MODEL]."
       },
       "sections": [
         {
-          "name": "Processeur & Graphismes",
+          "name": "Processor & Graphics",
           "rows": [
             {
-              "label": "Processeur (CPU)",
+              "label": "Processor (CPU)",
               "valeur": ""
             },
             {
-              "label": "Fréquence / Cœurs",
+              "label": "Clock Speed / Cores",
               "valeur": ""
             },
             {
-              "label": "Carte Graphique (GPU)",
+              "label": "Graphics Card (GPU)",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Mémoire & Stockage",
+          "name": "Memory & Storage",
           "rows": [
             {
-              "label": "Mémoire vive (RAM)",
+              "label": "Memory (RAM)",
               "valeur": ""
             },
             {
-              "label": "Stockage (SSD/HDD)",
+              "label": "Storage (SSD/HDD)",
               "valeur": ""
             },
             {
-              "label": "Évolutivité",
+              "label": "Upgradeability",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Connectique & Réseau",
+          "name": "Ports & Networking",
           "rows": [
             {
-              "label": "Ports USB / Vidéo",
+              "label": "USB / Video Ports",
               "valeur": ""
             },
             {
-              "label": "Réseau Filaire & Sans-fil",
+              "label": "Wired & Wireless Networking",
               "valeur": ""
             },
             {
@@ -258,10 +258,10 @@
           ]
         },
         {
-          "name": "Boîtier & Alimentation",
+          "name": "Chassis & Power Supply",
           "rows": [
             {
-              "label": "Format",
+              "label": "Form Factor",
               "valeur": ""
             },
             {
@@ -269,24 +269,24 @@
               "valeur": ""
             },
             {
-              "label": "Poids",
+              "label": "Weight",
               "valeur": ""
             },
             {
-              "label": "Alimentation",
+              "label": "Power Supply",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Système & Logiciel",
+          "name": "System & Software",
           "rows": [
             {
-              "label": "Système d'exploitation",
+              "label": "Operating System",
               "valeur": ""
             },
             {
-              "label": "Accessoires inclus",
+              "label": "Included Accessories",
               "valeur": ""
             }
           ]

@@ -3,7 +3,7 @@
   "schema_version": "4.4",
   "product_type": "tech",
   "template_group": "TECH",
-  "energy_rating": "Non spécifiée (voir sur emballage constructeur)",
+  "energy_rating": "Not specified (see manufacturer packaging)",
   "generation_metadata": {
     "generated_date": "{{YYYY-MM-DD}}",
     "confidence_level": "high",
@@ -89,15 +89,15 @@
   "woocommerce_csv": {
     "ID": "",
     "Type": "variable",
-    "SKU": "[MARQUE]-[MODELE]-SKU",
-    "Name": "[MARQUE] [MODELE]",
+    "SKU": "[BRAND]-[MODEL]-SKU",
+    "Name": "[BRAND] [MODEL]",
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
     "Stock": "",
     "Regular price": "{{PRICE}}",
     "Categories": "",
-    "Tags": "[MARQUE], [MODELE], [SERIE], Imprimante, [TYPOLOGIE_MULTIFONCTION/LASER/JET_ENCRE], [CONNECTIVITE_WIFI/ETHERNET], [VITESSE_PPM], [RECTO_VERSO], {{CITY}}, {{STORE_NAME}}",
+    "Tags": "[BRAND], [MODEL], [SERIES], Printer, [TYPE_ALL_IN_ONE/LASER/INKJET], [CONNECTIVITY_WIFI/ETHERNET], [SPEED_PPM], [DUPLEX], {{CITY}}, {{STORE_NAME}}",
     "Attribute 1 name": "Color",
     "Attribute 1 value(s)": "",
     "Attribute 1 default": "",
@@ -110,26 +110,26 @@
     "Attribute 4 global": "0"
   },
   "short_description": {
-    "title_format": "[MARQUE] [MODELE] : TAGLINE",
+    "title_format": "[BRAND] [MODEL] : TAGLINE",
     "brand_line": "",
     "marketing_conclusion": "",
     "teaser": "",
     "features": [
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       }
     ],
     "slogan_final": "",
@@ -148,23 +148,23 @@
     },
     "h1": "",
     "experience_box": {
-      "box_title": "LES POINTS FORTS EN UN COUP D'ŒIL",
+      "box_title": "KEY HIGHLIGHTS AT A GLANCE",
       "items": [
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         }
       ]
     },
@@ -194,82 +194,82 @@
     ],
     "full_specs": {
       "header": {
-        "title": "Fiche Technique : [MARQUE] [MODELE]",
-        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+        "title": "Technical Specifications : [BRAND] [MODEL]",
+        "subtitle": "Hardware specifications of the [BRAND] [MODEL]."
       },
       "sections": [
         {
-          "name": "Impression",
+          "name": "Printing",
           "rows": [
             {
-              "label": "Technologie",
+              "label": "Technology",
               "valeur": ""
             },
             {
-              "label": "Vitesse d'impression",
+              "label": "Print Speed",
               "valeur": ""
             },
             {
-              "label": "Résolution",
+              "label": "Resolution",
               "valeur": ""
             },
             {
-              "label": "Recto-Verso",
+              "label": "Duplex Printing",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Gestion Papier",
+          "name": "Paper Handling",
           "rows": [
             {
-              "label": "Formats supportés",
+              "label": "Supported Paper Sizes",
               "valeur": ""
             },
             {
-              "label": "Capacité bac",
+              "label": "Tray Capacity",
               "valeur": ""
             },
             {
-              "label": "Fonctions",
+              "label": "Functions",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Connectivité",
+          "name": "Connectivity",
           "rows": [
             {
               "label": "Interfaces",
               "valeur": ""
             },
             {
-              "label": "Wi-Fi / Mobile",
+              "label": "Wi-Fi / Mobile Printing",
               "valeur": ""
             },
             {
-              "label": "Compatibilité OS",
+              "label": "OS Compatibility",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Design & Physique",
+          "name": "Design & Physical",
           "rows": [
             {
               "label": "Dimensions",
               "valeur": ""
             },
             {
-              "label": "Poids",
+              "label": "Weight",
               "valeur": ""
             },
             {
-              "label": "Consommables",
+              "label": "Consumables",
               "valeur": ""
             },
             {
-              "label": "Coloris",
+              "label": "Colors",
               "valeur": ""
             }
           ]

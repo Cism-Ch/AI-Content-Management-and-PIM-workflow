@@ -1,242 +1,246 @@
-# Documentation Technique de Référence — `AI content Management and PIM skill` (V4.4)
+# Technical Reference Manual — `AI Content Management and PIM Skill` (V4.4)
 
-> **Point d'entrée du workflow** : [SKILL.md](../SKILL.md)  
-> **Exemple 100 % valide (QA PASS)** : [example-product.json](./example-product.json)  
-> **Studio visuel hors-ligne** : [theme-preview.html](./html/theme-preview.html)  
-> **Configuration persistante active** : [theme_config.json](./theme_config.json)
+> **Workflow entry point**: [SKILL.md](../SKILL.md)  
+> **Ready-to-use prompt library**: [PROMPT_LIBRARY.md](./PROMPT_LIBRARY.md)  
+> **100% QA-passing reference example**: [example-product.json](./example-product.json)  
+> **Offline visual theme studio**: [theme-preview.html](./html/theme-preview.html)  
+> **Active persistent configuration**: [theme_config.json](./theme_config.json)
 
-Ce manuel de référence détaille l'ensemble des capacités, règles métiers, schémas, options CLI et garanties qualité du skill **`AI content Management and PIM skill`** (`ai-content-management-and-pim-skill`). Il est organisé avec des **ancres explicites** et des **liens relatifs directs** pour permettre aux agents autonomes et aux opérateurs d'accéder instantanément à n'importe quelle spécification.
-
----
-
-## Sommaire & Navigation Rapide
-
-1. [Vue d'ensemble & Livrables concrets](#vue-densemble)
-2. [Index rapide par besoin agent (Carte des fichiers)](#index-rapide)
-3. [Étape 0 — Onboarding, Configuration & Ordre de priorité des clés](#onboarding-configuration)
-4. [Fichiers catalogue / inventaire en pièce jointe](#fichiers-catalogue)
-5. [Schémas JSON, Catégories & Politique Poids / Sources](#schemas-categories)
-6. [Rédaction 3 Personas & Formules AIOSEO adaptatives](#redaction-aioseo)
-7. [Attributs WooCommerce, Stock par défaut & Nomenclature SKU](#attributs-stock-nomenclature)
-8. [Studio de Thèmes visuels, Couleur `#RRGGBB` & CTA](#themes-visuels)
-9. [Pipeline 6 Gates & Référence CLI des 10 scripts](#pipeline-cli)
-10. [Sécurité intégrée & Dépannage rapide](#securite-depannage)
+This reference manual documents the full capabilities, business rules, JSON schemas, CLI options, and quality guarantees of the **`AI Content Management and PIM Skill`** (`ai-content-management-and-pim-skill`). It is structured with **explicit anchors** and **direct relative links** so autonomous agents and operators can jump straight to any specification.
 
 ---
 
-<a id="vue-densemble"></a>
-## 1. Vue d'ensemble & Livrables concrets
+## Table of Contents & Quick Navigation
 
-`AI content Management and PIM skill` est un moteur autonome de production catalogue **PIM → WooCommerce** basé sur le principe **Parent-First Audit Gate** : chaque fiche produit parente (JSON) doit passer **100 % des contrôles structurels, factuels, AIOSEO et anti-hyperbole** avant toute compilation HTML ou expansion des déclinaisons dans le CSV final.
+1. [Overview & Concrete Deliverables](#overview)
+2. [Quick Agent Index (File Map)](#quick-index)
+3. [Step 0 — Onboarding, Configuration & Key Priority Order](#onboarding-configuration)
+4. [Attached Catalog / Inventory Files](#catalog-files)
+5. [JSON Schemas, Categories & Weight / Source Policy](#schemas-categories)
+6. [3-Persona Copywriting & Adaptive AIOSEO Formulas](#copywriting-aioseo)
+7. [WooCommerce Attributes, Default Stock & SKU Nomenclature](#attributes-stock-nomenclature)
+8. [Visual Theme Studio, `#RRGGBB` Brand Color & CTA](#visual-themes)
+9. [6-Gate Pipeline & CLI Reference for All 10 Scripts](#pipeline-cli)
+10. [Built-in Security & Quick Troubleshooting](#security-troubleshooting)
+
+---
+
+<a id="overview"></a>
+## 1. Overview & Concrete Deliverables
+
+`AI Content Management and PIM Skill` is an autonomous **PIM → WooCommerce** catalog production engine built around the **Parent-First Audit Gate** principle: every Parent Product JSON must pass **100% of structural, factual, AIOSEO, and anti-hyperbole gates** before any HTML compilation or variant expansion into the final CSV.
 
 ```text
-Demande produit / Fichier catalogue (CSV, XLSX, JSON)
+Product Request / Catalog File (CSV, XLSX, JSON)
         │
         ▼
-[Step 0] Détection langue (FR/EN) + Onboarding (Thème, Couleur, Stock, Nomenclature, Attributs)
+[Step 0] Language Detection (EN/FR) + Onboarding (Theme, Color, Stock, Nomenclature, Attributes)
         │
         ▼
-[Step 1] Extraction specs vérifiées + Choix du schéma (reference/schemas/) + paired_variants[]
+[Step 1] Verified Specs Extraction + Schema Selection (reference/schemas/) + paired_variants[]
         │
         ▼
-[Step 2] Rédaction unitaire 3 Personas (Factuel → AIOSEO adaptatif → Intégrateur V4)
+[Step 2] Unit-by-Unit 3-Persona Copywriting (Factual → Adaptive AIOSEO → V4 Integrator)
         │
         ▼
-[Step 3] run_pipeline.py (6 Gates bloquantes, Python 3.9+ stdlib uniquement)
-   ├─ Gate 1 : audit_json_structure.py     (Structure V4, paired_variants, clés metadata)
-   ├─ Gate 2 : validate_product_data.py    (Specs obligatoires, poids optionnel, URLs sûres)
-   ├─ Gate 3 : audit_batch_aioseo.py       (0 % > 20 mots, 31–49 % transitions, volume, H1)
-   ├─ Gate 4 : copywriting_remediation.py  (0 hyperbole EN/FR)
-   ├─ Step 5 : compile_woocommerce_csv.py  (HTML LONG + SHORT + CSV WooCommerce Parent-Enfant)
-   └─ Gate 6 : validate_html_template.py   (Validation HTML, mots éditoriaux, sécurité XSS)
+[Step 3] run_pipeline.py (6 Blocking Gates, Python 3.9+ stdlib only)
+   ├─ Gate 1 : audit_json_structure.py     (V4 structure, paired_variants, metadata keys)
+   ├─ Gate 2 : validate_product_data.py    (Required specs, optional weight, safe URLs)
+   ├─ Gate 3 : audit_batch_aioseo.py       (0% > 20 words, 31–49% transitions, word count, H1)
+   ├─ Gate 4 : copywriting_remediation.py  (0 hyperboles EN/FR)
+   ├─ Step 5 : compile_woocommerce_csv.py  (LONG + SHORT HTML + Parent-Child WooCommerce CSV)
+   └─ Gate 6 : validate_html_template.py   (HTML structure, exact editorial word count, XSS safety)
 ```
 
-### Ce que le skill produit
-- **JSON Parents certifiés** (`<WORKSPACE_DIR>/product-data/<marque>/<slug>.json`) : source de vérité structurée.
-- **Descriptions HTML responsive** (`<WORKSPACE_DIR>/output/<lot>/compiled/<slug>/long-<slug>.html` + `short-<slug>.html`) : CSS inline compatible WooCommerce, tableau complet `full_specs` intégré dans le HTML long (aucun fichier `specs-*.html` séparé).
-- **CSV d'import WooCommerce Parent-Enfant** (`<WORKSPACE_DIR>/output/<lot>/woocommerce-import.csv`) : 1 ligne `variable` (parent) + N lignes `variation` (enfants strictement issus de `paired_variants`), ou `simple`, avec **0 doublon de SKU**.
+### What the Skill Produces
+- **Certified Parent JSONs** (`<WORKSPACE_DIR>/product-data/<brand>/<slug>.json`): structured single source of truth.
+- **Responsive HTML Descriptions** (`<WORKSPACE_DIR>/output/<batch>/compiled/<slug>/long-<slug>.html` + `short-<slug>.html`): WooCommerce-ready inline CSS with the full `full_specs` table embedded inside the LONG HTML (no standalone `specs-*.html` file).
+- **Parent-Child WooCommerce Import CSV** (`<WORKSPACE_DIR>/output/<batch>/woocommerce-import.csv`): 1 `variable` row (parent) + N `variation` rows (children strictly derived from `paired_variants`), or `simple`, with **0 duplicate SKUs**.
 
-> **Isolation stricte `<SKILL_DIR>` vs `<WORKSPACE_DIR>`** : Ne jamais écrire `product-data/` ni `output/` à l'intérieur du dossier d'installation du skill (`<SKILL_DIR>`). Conserver également un nom de dossier technique en kebab-case sans espace (`ai-content-management-and-pim-skill`) pour éviter toute erreur de guillemets en ligne de commande.
+> **Strict `<SKILL_DIR>` vs. `<WORKSPACE_DIR>` Isolation**: Never write `product-data/` or `output/` inside the skill installation folder (`<SKILL_DIR>`). Also keep the skill directory name in space-free kebab-case (e.g., `ai-content-management-and-pim-skill`) to avoid CLI quoting issues.
 
 ---
 
-<a id="index-rapide"></a>
-## 2. Index rapide par besoin agent (Carte des fichiers)
+<a id="quick-index"></a>
+## 2. Quick Agent Index (File Map)
 
-| Besoin / Question | Section | Fichier de référence direct |
+| Need / Question | Section | Direct Reference File |
 | :--- | :--- | :--- |
-| Suivre la procédure opérationnelle pas à pas | — | [SKILL.md](../SKILL.md) |
-| Voir un JSON parent complet qui passe les 6 gates | [§ 5](#schemas-categories) | [example-product.json](./example-product.json) |
-| Lire ou modifier les réglages par défaut (thème, stock, nomenclature) | [§ 3](#onboarding-configuration) | [theme_config.json](./theme_config.json) / [theme_registry.py](../scripts/theme_registry.py) |
-| Prévisualiser les 4 thèmes et tester une couleur `#RRGGBB` | [§ 8](#themes-visuels) | [theme-preview.html](./html/theme-preview.html) |
-| Vérifier les champs obligatoires d'une catégorie produit | [§ 5](#schemas-categories) | [category_specs_map.json](./schemas/category_specs_map.json) |
-| Cloner le bon squelette JSON par catégorie | [§ 5](#schemas-categories) | `reference/schemas/Template_Pack_*.json` ([voir tableau](#tableau-schemas)) |
-| Vérifier les colonnes attendues d'un CSV WooCommerce | [§ 7](#attributs-stock-nomenclature) | [Template-woocommerce-import.csv](./html/Template-woocommerce-import.csv) |
-| Lancer tout le pipeline QA + HTML + CSV en 1 commande | [§ 9](#pipeline-cli) | [run_pipeline.py](../scripts/run_pipeline.py) |
-| Déboguer une erreur QA spécifique | [§ 10](#securite-depannage) | [Table de dépannage](#depannage-rapide) |
+| Follow the step-by-step operational workflow | — | [SKILL.md](../SKILL.md) |
+| Run Step 0 onboarding, store parameters & studio defaults | [§ 3](#onboarding-configuration) | [onboarding-and-config.md](./onboarding-and-config.md) |
+| Apply Step 2 3-persona copywriting, AIOSEO formulas & attributes | [§ 6](#copywriting-aioseo) | [copywriting-guide.md](./copywriting-guide.md) |
+| Copy a ready-to-use prompt (single, batch, appliance, QA, bilingual) | — | [PROMPT_LIBRARY.md](./PROMPT_LIBRARY.md) |
+| Inspect a complete Parent JSON that passes all 6 gates | [§ 5](#schemas-categories) | [example-product.json](./example-product.json) |
+| Read or update saved defaults (theme, stock, nomenclature) | [§ 3](#onboarding-configuration) | [theme_config.json](./theme_config.json) / [theme_registry.py](../scripts/theme_registry.py) |
+| Preview all 4 themes and test a custom `#RRGGBB` accent color | [§ 8](#visual-themes) | [theme-preview.html](./html/theme-preview.html) |
+| Check required fields for a product category | [§ 5](#schemas-categories) | [category_specs_map.json](./schemas/category_specs_map.json) |
+| Clone the right JSON skeleton for a product category | [§ 5](#schemas-categories) | `reference/schemas/Template_Pack_*.json` ([see table](#schema-table)) |
+| Check expected WooCommerce CSV columns | [§ 7](#attributes-stock-nomenclature) | [Template-woocommerce-import.csv](./html/Template-woocommerce-import.csv) |
+| Run the entire QA + HTML + CSV pipeline in 1 command | [§ 9](#pipeline-cli) | [run_pipeline.py](../scripts/run_pipeline.py) |
+| Debug a specific QA error | [§ 10](#security-troubleshooting) | [Quick Troubleshooting Table](#quick-troubleshooting) |
 
 ---
 
 <a id="onboarding-configuration"></a>
-## 3. Étape 0 — Onboarding, Configuration & Ordre de priorité des clés
+## 3. Step 0 — Onboarding, Configuration & Key Priority Order
 
-### Politique non bloquante à 4 priorités
-1. **Priorité 1 — Demande explicite** : appliquer immédiatement les paramètres fournis dans le prompt ou le fichier joint.
-2. **Priorité 2 — Défaut persistant confirmé** : lire [theme_config.json](./theme_config.json) (ou `python scripts/theme_registry.py --show`). Si `"confirmed_by_user": true`, appliquer sans redemander.
-3. **Priorité 3 — Premier onboarding interactif** : si `"confirmed_by_user": false` et session interactive, partager [theme-preview.html](./html/theme-preview.html) et poser **un seul message concis** couvrant :
-   - Thème (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`), couleur `#RRGGBB` optionnelle, CTA `OFF`/`ON`.
-   - Stock par défaut pour la première production (**`10`** si non précisé).
-   - Nomenclature SKU / nommage à suivre.
-   - Fichier catalogue / inventaire optionnel en pièce jointe (CSV, XLSX, JSON…).
-   - Besoin éventuel d'attributs WooCommerce supplémentaires au-delà des Attributs 1–3.
-4. **Priorité 4 — Mode autonome** : si l'utilisateur demande un lot immédiat sans question, utiliser directement [theme_config.json](./theme_config.json).
+### 4-Priority Non-Blocking Policy
+1. **Priority 1 — Explicit Request**: immediately apply parameters provided in the user prompt or attached file.
+2. **Priority 2 — Confirmed Persistent Default**: inspect [theme_config.json](./theme_config.json) (or run `python scripts/theme_registry.py --show`). If `"confirmed_by_user": true`, apply silently without asking again.
+3. **Priority 3 — First-Time Interactive Onboarding**: if `"confirmed_by_user": false` and the session is interactive, share [theme-preview.html](./html/theme-preview.html) and send **one concise onboarding message** covering:
+   - Theme (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`), optional `#RRGGBB` accent color, CTA `OFF`/`ON`.
+   - Default stock quantity for initial production (**`10`** if unspecified).
+   - SKU and naming convention (`sku_nomenclature`).
+   - Optional attached catalog / inventory file (CSV, XLSX, JSON…).
+   - Whether any extra WooCommerce attributes beyond Attributes 1–3 are needed.
+4. **Priority 4 — Autonomous Fallback**: if the user requests an immediate batch/default run without questions, proceed directly with [theme_config.json](./theme_config.json).
 
-### Clés persistantes et hiérarchie de résolution
+### Persistent Keys & Resolution Hierarchy
 
-| Clé | Valeur par défaut neutre | Hiérarchie de résolution effective | Fichiers consommateurs |
+| Key | Neutral Default | Effective Resolution Hierarchy | Consumer Scripts |
 | :--- | :--- | :--- | :--- |
-| `language` | Détectée (`en` fallback) | `CLI --lang` > `generation_metadata.language` > auto | [audit_aioseo_sentences.py](../scripts/audit_aioseo_sentences.py), [build_product_pack.py](../scripts/build_product_pack.py) |
+| `language` | Auto-detected (`en` fallback) | `CLI --lang` > `generation_metadata.language` > auto | [audit_aioseo_sentences.py](../scripts/audit_aioseo_sentences.py), [build_product_pack.py](../scripts/build_product_pack.py) |
 | `default_theme` | `editorial-slate` | `CLI --theme` > `generation_metadata.theme` > `theme_config.json` | [theme_registry.py](../scripts/theme_registry.py), [build_product_pack.py](../scripts/build_product_pack.py) |
-| `default_accent_color` | `""` *(défaut du thème)* | `CLI --accent-color` > `generation_metadata.accent_color` > `theme_config.json` | [theme_registry.py](../scripts/theme_registry.py) |
+| `default_accent_color` | `""` *(theme default)* | `CLI --accent-color` > `generation_metadata.accent_color` > `theme_config.json` | [theme_registry.py](../scripts/theme_registry.py) |
 | `default_with_cta` | `false` (`OFF`) | `CLI --with-cta/--no-cta` > `generation_metadata.include_cta` > `theme_config.json` | [build_product_pack.py](../scripts/build_product_pack.py), [validate_html_template.py](../scripts/validate_html_template.py) |
-| `default_stock` | `"10"` | `pv.stock` *(si explicitement renseigné, `0` inclus)* > `CLI --default-stock` > `woo.Stock` > `generation_metadata.default_stock` > `theme_config.json` > `"10"` | [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py), [audit_json_structure.py](../scripts/audit_json_structure.py) |
-| `sku_nomenclature` | `[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]` | Prompt utilisateur > `generation_metadata.sku_nomenclature` > `theme_config.json` | [audit_json_structure.py](../scripts/audit_json_structure.py), [theme_registry.py](../scripts/theme_registry.py) |
+| `default_stock` | `"10"` | `pv.stock` *(if explicitly set, including `0`)* > `CLI --default-stock` > `woo.Stock` > `generation_metadata.default_stock` > `theme_config.json` > `"10"` | [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py), [audit_json_structure.py](../scripts/audit_json_structure.py) |
+| `sku_nomenclature` | `[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]` | User prompt > `generation_metadata.sku_nomenclature` > `theme_config.json` | [audit_json_structure.py](../scripts/audit_json_structure.py), [theme_registry.py](../scripts/theme_registry.py) |
 | `enable_extra_attributes` | `false` (`OFF`) | `CLI --enable-extra-attributes` > `generation_metadata.enable_extra_attributes` > `theme_config.json` > `false` | [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py), [run_pipeline.py](../scripts/run_pipeline.py) |
 
-> **Avant distribution du skill** : exécuter `python scripts/theme_registry.py --reset` pour remettre `confirmed_by_user` à `false` et restaurer les valeurs neutres dans [theme_config.json](./theme_config.json).
+> **Before distributing the skill**: run `python scripts/theme_registry.py --reset` to reset `confirmed_by_user` to `false` and restore neutral defaults in [theme_config.json](./theme_config.json).
 
 ---
 
-<a id="fichiers-catalogue"></a>
-## 4. Fichiers catalogue / inventaire en pièce jointe
+<a id="catalog-files"></a>
+## 4. Attached Catalog / Inventory Files
 
-Lors d'une production (unitaire ou en lot), l'utilisateur peut fournir un **fichier CSV, XLSX ou JSON** précisant :
-- Les modèles réellement disponibles en stock ;
-- Les déclinaisons exactes (coloris, stockage, RAM) ;
-- Les quantités en stock réelles par variante, prix unitaires, SKUs internes ou catégories boutique.
+During single or batch production, the user may provide a **CSV, XLSX, or JSON file** listing:
+- Models actually available in inventory;
+- Exact sellable variants (colors, storage, RAM);
+- Real per-variant stock quantities, unit prices, internal SKUs, or storefront categories.
 
-**Bonnes pratiques pour l'agent :**
-1. **Un fichier nettoyé accélère fortement le traitement** : exploiter directement ses colonnes comme source de vérité pour `paired_variants[]`, `Stock`, `Regular price`, `SKU` et `Categories`, tout en appliquant intégralement les étapes 1 à 3 du workflow (vérification technique en ligne, rédaction unitaire 3 personas et passage obligatoire des 6 gates QA).
-2. Si une variante du fichier ne précise pas de stock, retomber automatiquement sur `default_stock` (`"10"` par défaut).
-3. Si l'utilisateur fournit également un export de ses catégories WooCommerce existantes, le passer via `--taxonomy-csv` dans [run_pipeline.py](../scripts/run_pipeline.py) pour détecter toute catégorie inexistante avant import.
+**Agent Best Practices:**
+1. **A cleaned input file accelerates processing**: use its columns directly as the source of truth for `paired_variants[]`, `Stock`, `Regular price`, `SKU`, and `Categories`, while still running Steps 1–3 in full (live technical verification, unit-by-unit 3-persona copywriting, and all 6 mandatory QA gates).
+2. If a variant row leaves stock blank, automatically fall back to `default_stock` (`"10"` by default).
+3. If the user also provides an export of existing WooCommerce categories, pass it via `--taxonomy-csv` in [run_pipeline.py](../scripts/run_pipeline.py) to catch nonexistent category paths before import.
 
 ---
 
 <a id="schemas-categories"></a>
-## 5. Schémas JSON, Catégories & Politique Poids / Sources
+## 5. JSON Schemas, Categories & Weight / Source Policy
 
-<a id="tableau-schemas"></a>
-### Les 9 schémas métiers (`reference/schemas/`)
+<a id="schema-table"></a>
+### The 9 Category JSON Schemas (`reference/schemas/`)
 
-| Catégorie produit | Schéma JSON | `template_group` | Champs `key_specifications` requis ([category_specs_map.json](./schemas/category_specs_map.json)) |
+| Product Category | JSON Schema | `template_group` | Required `key_specifications` Fields ([category_specs_map.json](./schemas/category_specs_map.json)) |
 | :--- | :--- | :---: | :--- |
-| Smartphone / Tablette | [Template_Pack_smartphone.json](./schemas/Template_Pack_smartphone.json) | `TECH` | `processor`, `ram_options`, `storage_options`, `screen_size`, `screen_technology`, `battery_capacity`, `os` *(+ `camera_main` pour smartphone)* |
-| PC Portable | [Template_Pack_pc_portable.json](./schemas/Template_Pack_pc_portable.json) | `TECH` | `processor`, `ram_options`, `storage_options`, `screen_size`, `screen_technology`, `screen_resolution`, `os`, `battery_capacity` |
-| PC Bureau / Mini PC / AIO | [Template_Pack_pc_bureau.json](./schemas/Template_Pack_pc_bureau.json) | `TECH` | `processor`, `ram_options`, `storage_options`, `os` |
-| Périphérique / Accessoire | [Template_Pack_peripherique.json](./schemas/Template_Pack_peripherique.json) | `TECH` | *(aucun champ rigide — profils libres)* |
-| Stockage (SSD / Disque) | [Template_Pack_stockage.json](./schemas/Template_Pack_stockage.json) | `TECH` | `storage_options` |
-| Imprimante / Scanner | [Template_Pack_imprimante.json](./schemas/Template_Pack_imprimante.json) | `TECH` | `print_technology`, `print_speed`, `print_resolution` |
-| Audio (Écouteurs, Casques, Enceintes) | [Template_Pack_audio.json](./schemas/Template_Pack_audio.json) | `TECH` | `battery_capacity`, `connectivity_bluetooth` |
-| Wearable (Montre / Bracelet) | [Template_Pack_wearable.json](./schemas/Template_Pack_wearable.json) | `TECH` | `screen_size`, `battery_capacity`, `os`, `connectivity_bluetooth` |
-| Électroménager / Froid / Clim | [Template_Pack_appliance.json](./schemas/Template_Pack_appliance.json) | `APPLIANCE` | `appliance_type`, `capacity`, `dimensions_hxwxd` *(+ `energy_class`, `cooling_system` / `programs_count` / `power_watts` selon sous-type)* |
+| Smartphone / Tablet | [Template_Pack_smartphone.json](./schemas/Template_Pack_smartphone.json) | `TECH` | `processor`, `ram_options`, `storage_options`, `screen_size`, `screen_technology`, `battery_capacity`, `os` *(+ `camera_main` for smartphones)* |
+| Laptop | [Template_Pack_pc_portable.json](./schemas/Template_Pack_pc_portable.json) | `TECH` | `processor`, `ram_options`, `storage_options`, `screen_size`, `screen_technology`, `screen_resolution`, `os`, `battery_capacity` |
+| Desktop / Mini PC / AIO | [Template_Pack_pc_bureau.json](./schemas/Template_Pack_pc_bureau.json) | `TECH` | `processor`, `ram_options`, `storage_options`, `os` |
+| Peripheral / Accessory | [Template_Pack_peripherique.json](./schemas/Template_Pack_peripherique.json) | `TECH` | *(no rigid required fields — flexible profiles)* |
+| Storage (SSD / Drive) | [Template_Pack_stockage.json](./schemas/Template_Pack_stockage.json) | `TECH` | `storage_options` |
+| Printer / Scanner | [Template_Pack_imprimante.json](./schemas/Template_Pack_imprimante.json) | `TECH` | `print_technology`, `print_speed`, `print_resolution` |
+| Audio (Earbuds, Headphones, Speakers) | [Template_Pack_audio.json](./schemas/Template_Pack_audio.json) | `TECH` | `battery_capacity`, `connectivity_bluetooth` |
+| Wearable (Smartwatch / Band) | [Template_Pack_wearable.json](./schemas/Template_Pack_wearable.json) | `TECH` | `screen_size`, `battery_capacity`, `os`, `connectivity_bluetooth` |
+| Home Appliance / Cooling / HVAC | [Template_Pack_appliance.json](./schemas/Template_Pack_appliance.json) | `APPLIANCE` | `appliance_type`, `capacity`, `dimensions_hxwxd` *(+ `energy_class`, `cooling_system` / `programs_count` / `power_watts` by subtype)* |
 
-### Politique Poids (strictement optionnel)
-- **Aucune borne min/max arbitraire par catégorie** n'est imposée.
-- Ne **jamais estimer ou inventer** un poids. S'il n'est pas publié par le constructeur, omettre `key_specifications.weight` / `weight_kg` (0 erreur, 0 avertissement).
-- Lorsqu'un poids **net** est vérifié, l'afficher à titre informatif dans `full_specs` (y compris en multi-unités : `"11 kg (intérieur) / 28 kg (extérieur)"`), sans le confondre avec le poids colis d'expédition WooCommerce.
+### Optional Weight Policy
+- **No arbitrary min/max weight bounds per category** are enforced.
+- **Never estimate or fabricate** a weight. If the manufacturer does not publish a verified weight, omit `key_specifications.weight` / `weight_kg` (0 errors, 0 warnings).
+- When a verified **net weight** is available, display it for customer reference inside `full_specs` (including multi-unit notation such as `"11 kg (indoor) / 28 kg (outdoor)"`), without confusing it with WooCommerce's packaged gross shipping weight.
 
-### Règle stricte des 3 liens sources neutres
-Aucun lien sortant vers des médias/comparateurs tiers (`gsmarena.com`, `kimovil.com`, `versus.com`, `frandroid.com`, `lesnumeriques.com`, `nanoreview.net`). Toujours fournir exactement 3 URLs `http(s)` sûres :
-1. **`[Marque] Official Store`** → page produit officielle du constructeur.
-2. **`Recherche Générique`** *(EN : `Generic Web Search`)* → `https://www.google.com/search?q=[Marque]+[Modèle]`.
-3. **`Recherche Spécialisée IA`** *(EN : `Technical Specifications Search`)* → `https://www.google.com/search?q=[Marque]+[Modèle]+specifications`.
+### Strict 3 Neutral Source Links Rule
+Zero outbound links to third-party review or comparison sites (`gsmarena.com`, `kimovil.com`, `versus.com`, `frandroid.com`, `lesnumeriques.com`, `nanoreview.net`). Always provide exactly 3 safe `http(s)` URLs:
+1. **`[Brand] Official Store`** → official manufacturer product page.
+2. **`Generic Web Search`** *(FR: `Recherche Générique`)* → `https://www.google.com/search?q=[Brand]+[Model]`.
+3. **`Technical Specifications Search`** *(FR: `Recherche Spécialisée IA`)* → `https://www.google.com/search?q=[Brand]+[Model]+specifications`.
 
-### Mention obligatoire (`full_specs.footer.disclaimer`)
-Le texte de `long_description.full_specs.footer.disclaimer` doit contenir une mention standard sur les spécifications (en français : *"Avis de non-responsabilité (Spécifications) : ..."*, ou en anglais : *"Specifications Disclaimer: ..."*). L'option `--fix-disclaimer` de [audit_json_structure.py](../scripts/audit_json_structure.py) peut l'insérer automatiquement si absente.
+### Mandatory Specifications Disclaimer (`full_specs.footer.disclaimer`)
+`long_description.full_specs.footer.disclaimer` must contain a standard informational notice (English: *"Specifications Disclaimer: ..."*, or French: *"Avis de non-responsabilité (Spécifications) : ..."*). The `--fix-disclaimer` flag in [audit_json_structure.py](../scripts/audit_json_structure.py) can auto-insert it if missing.
 
 ---
 
-<a id="redaction-aioseo"></a>
-## 6. Rédaction 3 Personas & Formules AIOSEO adaptatives
+<a id="copywriting-aioseo"></a>
+## 6. 3-Persona Copywriting & Adaptive AIOSEO Formulas
 
-1. **Persona 1 — Copywriter factuel** :
-   - **0 hyperbole** (`ultime`, `révolutionnaire`, `inégalé`, `exceptionnel`, `époustouflant`, `parfait`, `magique`, `incroyable`, `extraordinaire`, `spectaculaire` et leurs équivalents anglais).
-   - Ton calibré selon la gamme (*Entrée de gamme*, *Milieu de gamme*, *Flagship / Premium*).
-   - `intro_paragraph` 100 % dédié aux bénéfices réels du produit (aucun argument commercial de boutique/livraison).
-2. **Persona 2 — Expert AIOSEO TruSEO** :
-   - **0 % de phrases > 20 mots** (cible idéale : 12 à 18 mots par phrase).
-   - **Taux de mots de transition** strictement entre **31 % et 49 %** (cible idéale : ~36,5 % à 40 %).
-   - **0 séquence de 3 phrases consécutives** commençant par le même mot.
-   - **Titres Standard B** (interdiction des titres génériques *"Fiche Technique et Spécifications"*).
-   - **10 à 14 tags WooCommerce** enrichis et dédoublonnés.
-3. **Persona 3 — Intégrateur V4** :
-   - `full_specs` (ou `full_specs_table`) toujours **à l'intérieur de `long_description`**, avant un éventuel bloc `cta`.
-   - Exactement **4 éléments** dans `long_description.experience_box.items` et **3 à 4 éléments** dans `short_description.features`.
+1. **Persona 1 — Factual Dynamic Copywriter**:
+   - **0 hyperboles** (`revolutionary`, `unmatched`, `breathtaking`, `ultimate`, `flawless`, `incredible`, `game-changer`, `spectacular`, `extraordinary`, `magical`, `stunning`, and French equivalents).
+   - Tier-calibrated tone (*Entry-level*, *Mid-range*, *Flagship / Premium*).
+   - `intro_paragraph` 100% focused on real product capabilities and daily benefits (no store shipping/guarantee sales pitches).
+2. **Persona 2 — AIOSEO TruSEO Expert**:
+   - **0% of sentences over 20 words** (ideal target: 12 to 18 words per sentence).
+   - **Transition word rate** strictly between **31% and 49%** (sweet spot: ~36.5% to 40%).
+   - **0 sequences of 3 consecutive sentences** starting with the same word.
+   - **Standard B titles** (no generic *"Technical Sheet / Full Specifications"* titles).
+   - **10 to 14 enriched, deduplicated WooCommerce tags**.
+3. **Persona 3 — V4 Structural Integrator**:
+   - `full_specs` (or `full_specs_table`) always placed **inside `long_description`**, strictly before any optional `cta`.
+   - Exactly **4 items** in `long_description.experience_box.items` and **3–4 items** in `short_description.features`.
 
-### Presets de formule éditoriale (`generation_metadata.editorial_formula`)
+### Editorial Formula Presets (`generation_metadata.editorial_formula`)
 
-| Preset | Volume éditorial *(hors tableau specs)* | Structure H2 | Formule indicative (`T/N`) | Usage recommandé |
+| Preset | Editorial Word Count *(excl. specs table)* | H2 Layout | Indicative Formula (`T/N`) | Recommended Use |
 | :--- | :---: | :---: | :---: | :--- |
-| **`compact`** | `300 – 450` mots | `2 H2 × 2 §` *(ou `3 H2 × 1 §`)* | ~`10/27` (`37,0 %`) | Accessoires, entrée de gamme, fiches courtes |
-| **`standard`** *(défaut)* | `450 – 650` mots | `3 H2 × 2 §` | `15/41` (`36,6 %`) | Smartphones, tablettes, électroménager |
-| **`longform`** | `700 – 1000` mots | `4–5 H2 × 2 §` | ~`22/60` (`36,7 %`) | Flagships, PC portables, produits techniques à fort SEO |
-| **`custom`** | `[min..max]` défini par l'utilisateur | `2–6 H2 × 1–3 §` | `N = round(W_mid / 14)`, `T = round(0.365 * N)` | Tout cahier des charges éditorial spécifique |
+| **`compact`** | `300 – 450` words | `2 H2 × 2 §` *(or `3 H2 × 1 §`)* | ~`10/27` (`37.0%`) | Accessories, entry-level items, concise listings |
+| **`standard`** *(default)* | `450 – 650` words | `3 H2 × 2 §` | `15/41` (`36.6%`) | Smartphones, tablets, home appliances |
+| **`longform`** | `700 – 1000` words | `4–5 H2 × 2 §` | ~`22/60` (`36.7%`) | Flagships, laptops, high-ticket / deep SEO pages |
+| **`custom`** | User-defined `[min..max]` | `2–6 H2 × 1–3 §` | `N = round(W_mid / 14)`, `T = round(0.365 * N)` | Any explicit merchant editorial brief |
 
-> Les scripts [audit_json_structure.py](../scripts/audit_json_structure.py), [audit_aioseo_sentences.py](../scripts/audit_aioseo_sentences.py) et [validate_html_template.py](../scripts/validate_html_template.py) héritent automatiquement des bornes déclarées dans `generation_metadata.editorial_formula`.
-
----
-
-<a id="attributs-stock-nomenclature"></a>
-## 7. Attributs WooCommerce, Stock par défaut & Nomenclature SKU
-
-### Politique stricte des Attributs WooCommerce
-- **Attributs actifs par défaut (1 à 3 uniquement)** :
-  1. `Attribute 1 name` : `Couleur` *(EN : `Color`)* — obligatoire.
-  2. `Attribute 2 name` : `Stockage` *(EN : `Storage`)* — optionnel pour audio, wearables, accessoires, électroménager.
-  3. `Attribute 3 name` : `RAM` — optionnel pour audio, wearables, accessoires, électroménager.
-- **Attribut 4 désactivé par défaut** : laissé vide (`visible: "0"`, `global: "0"`) et exclu du CSV exporté par défaut.
-- **Attribut 5 supprimé des défauts** : plus généré automatiquement.
-- **Attributs supplémentaires à la demande (`Attribute 4+`)** : si l'utilisateur demande explicitement des attributs additionnels (ex. `Processeur`, `Poids`, `Garantie`, `Connectivité`), renseigner `Attribute 4 name/value(s)` (et suivants) dans `woocommerce_csv` et activer `--enable-extra-attributes` (ou `generation_metadata.enable_extra_attributes: true`). Le compilateur [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py) ajoute alors dynamiquement les colonnes `Attribute N ...` correspondantes au CSV.
-
-### Déclinaisons exactes (`paired_variants[]`)
-- Interdiction absolue du produit cartésien aveugle (`Couleurs × Stockages × RAM`).
-- Chaque entrée de `paired_variants[]` génère exactement 1 ligne `Type=variation` liée au `SKU` parent via la colonne `Parent`.
-- `Attribute 1/2/3 value(s)` dans `woocommerce_csv` et `ram_options`/`storage_options` dans `key_specifications` doivent être strictement synchronisés avec `paired_variants[]`.
-
-### Stock par défaut & Nomenclature SKU
-- **Stock par défaut** : **`10`** si non précisé par l'utilisateur ni dans un fichier inventaire joint.
-- **Nomenclature par défaut** :
-  - SKU Parent : `[BRAND]-[MODEL]-[SKU]` (ex. `APL-IP17-A3520`)
-  - SKU Variation : `[PARENT_SKU]-[STORAGE]-[RAM]-[COLOR]` (ex. `APL-IP17-A3520-256GO-8GO-NOIR`)
-  - Entièrement personnalisable lors de l'étape 0 via `sku_nomenclature`.
-- **Unicité garantie** : [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py) bloque l'export (`exit 1`) si un seul SKU en doublon est détecté sur l'ensemble du catalogue.
+> [audit_json_structure.py](../scripts/audit_json_structure.py), [audit_aioseo_sentences.py](../scripts/audit_aioseo_sentences.py), and [validate_html_template.py](../scripts/validate_html_template.py) automatically inherit the bounds declared in `generation_metadata.editorial_formula`.
 
 ---
 
-<a id="themes-visuels"></a>
-## 8. Studio de Thèmes visuels, Couleur `#RRGGBB` & CTA
+<a id="attributes-stock-nomenclature"></a>
+## 7. WooCommerce Attributes, Default Stock & SKU Nomenclature
 
-Définis de manière centralisée dans [theme_registry.py](../scripts/theme_registry.py) et prévisualisables sans connexion internet via [theme-preview.html](./html/theme-preview.html) :
+### Strict WooCommerce Attribute Policy
+- **Active Default Attributes (1 to 3 only)**:
+  1. `Attribute 1 name`: `Color` *(FR: `Couleur`)* — required.
+  2. `Attribute 2 name`: `Storage` *(FR: `Stockage`)* — optional for audio, wearables, accessories, appliances.
+  3. `Attribute 3 name`: `RAM` — optional for audio, wearables, accessories, appliances.
+- **Attribute 4 disabled by default**: left empty (`visible: "0"`, `global: "0"`) and omitted from default CSV exports.
+- **Attribute 5 removed from defaults**: no longer auto-generated.
+- **Opt-In Extra Attributes (`Attribute 4+`)**: when explicitly requested by the user (e.g., `Processor`, `Weight`, `Energy Class`, `Warranty`, `Connectivity`), populate `Attribute 4 name/value(s)` (and subsequent columns) in `woocommerce_csv` and pass `--enable-extra-attributes` (or set `generation_metadata.enable_extra_attributes: true`). [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py) dynamically appends the corresponding `Attribute N ...` columns to the CSV.
 
-| Thème | Accent par défaut | Style visuel |
+### Exact Manufacturer Variants (`paired_variants[]`)
+- Blind Cartesian cross-products (`Colors × Storage × RAM`) are strictly forbidden.
+- Each entry in `paired_variants[]` generates exactly 1 `Type=variation` row linked to the parent `SKU` via the `Parent` column.
+- `Attribute 1/2/3 value(s)` in `woocommerce_csv` and `ram_options`/`storage_options` in `key_specifications` must stay strictly synchronized with `paired_variants[]`.
+
+### Default Stock & SKU Nomenclature
+- **Default Stock**: **`10`** whenever unspecified by the user or an attached inventory file.
+- **Default Nomenclature**:
+  - Parent SKU: `[BRAND]-[MODEL]-[SKU]` (e.g., `APL-IP17-A3520`)
+  - Variation SKU: `[PARENT_SKU]-[STORAGE]-[RAM]-[COLOR]` (e.g., `APL-IP17-A3520-256GB-8GB-BLK`)
+  - Fully customizable at Step 0 via `sku_nomenclature`.
+- **Guaranteed Uniqueness**: [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py) blocks export (`exit 1`) if even a single duplicate SKU is detected across the catalog.
+
+---
+
+<a id="visual-themes"></a>
+## 8. Visual Theme Studio, `#RRGGBB` Brand Color & CTA
+
+Centrally defined in [theme_registry.py](../scripts/theme_registry.py) and previewable 100% offline via [theme-preview.html](./html/theme-preview.html):
+
+| Theme | Default Accent | Visual Style |
 | :--- | :---: | :--- |
-| **`editorial-slate`** *(défaut)* | `#2563eb` | Minimaliste ardoise, grille claire 2 colonnes, bordure fine sur H2 |
-| **`nordic-emerald`** | `#059669` | Carte teintée pastel dérivée de l'accent, H2 soulignés, boutons pill |
-| **`obsidian-amber`** | `#d97706` | Carte sombre anthracite, H2 numérotés `01`/`02`/`03`, tableau fort contraste |
-| **`classic-orange`** | `#ff4800` | En-tête vif accentué, bloc highlights sombre en liste |
+| **`editorial-slate`** *(default)* | `#2563eb` | Minimalist slate, clean 2-column grid, crisp thin H2 accent border |
+| **`nordic-emerald`** | `#059669` | Pastel-tinted hero card derived from accent color, underlined H2s, pill buttons |
+| **`obsidian-amber`** | `#d97706` | Dark charcoal hero card, numbered H2s `01`/`02`/`03`, high-contrast specs table |
+| **`classic-orange`** | `#ff4800` | Bold accent header, dark highlights block in list layout |
 
-- **Couleur de marque personnalisée (`--accent-color "#RRGGBB"`)** : validation stricte hex 6 caractères + calcul automatique de luminance relative W3C WCAG 2.1 (texte `#111827` ou `#ffffff` selon le contraste, assombrissement automatique sur fond clair si couleur trop vive).
-- **Boutons CTA** : désactivés par défaut (`OFF`). Activables par exécution (`--with-cta --store-url "..." --cta-label "..."`) ou de manière persistante via `theme_registry.py --set-default ... --with-cta`.
-- **Templates HTML sources** : [TEMPLATE_LONG.html](./html/TEMPLATE_LONG.html), [TEMPLATE_SHORT.html](./html/TEMPLATE_SHORT.html), [TEMPLATE_APPLIANCE_LONG.html](./html/TEMPLATE_APPLIANCE_LONG.html), [TEMPLATE_APPLIANCE_SHORT.html](./html/TEMPLATE_APPLIANCE_SHORT.html).
+- **Custom Brand Accent Color (`--accent-color "#RRGGBB"`)**: strict 6-character hex validation + automatic W3C WCAG 2.1 relative luminance calculation (automatically selects `#111827` or `#ffffff` text for legibility and darkens overly bright accents on light backgrounds).
+- **CTA Buttons**: disabled by default (`OFF`). Opt-in per run (`--with-cta --store-url "..." --cta-label "..."`) or persistently via `theme_registry.py --set-default ... --with-cta`.
+- **Source HTML Templates**: [TEMPLATE_LONG.html](./html/TEMPLATE_LONG.html), [TEMPLATE_SHORT.html](./html/TEMPLATE_SHORT.html), [TEMPLATE_APPLIANCE_LONG.html](./html/TEMPLATE_APPLIANCE_LONG.html), [TEMPLATE_APPLIANCE_SHORT.html](./html/TEMPLATE_APPLIANCE_SHORT.html).
 
 ---
 
 <a id="pipeline-cli"></a>
-## 9. Pipeline 6 Gates & Référence CLI des 10 scripts
+## 9. 6-Gate Pipeline & CLI Reference for All 10 Scripts
 
-Tous les scripts fonctionnent en **Python 3.9+ standard library uniquement** (voir [requirements.txt](../scripts/requirements.txt) : zéro dépendance `pip`).
+All scripts run on **Python 3.9+ standard library only** (see [requirements.txt](../scripts/requirements.txt): zero third-party `pip` dependencies).
 
-### Commande unifiée recommandée ([run_pipeline.py](../scripts/run_pipeline.py))
+### Recommended Unified Command ([run_pipeline.py](../scripts/run_pipeline.py))
 ```bash
 python scripts/run_pipeline.py \
   --input "product-data/<brand>" \
@@ -248,44 +252,44 @@ python scripts/run_pipeline.py \
   --accent-color "#C41E3A" \
   --default-stock "10"
 ```
-Options facultatives clés : `--with-cta`, `--no-cta`, `--store-url`, `--cta-label`, `--enable-extra-attributes`, `--taxonomy-csv`, `--required-tags`, `--strict-data`, `--max-long-pct`.
+Key optional flags: `--with-cta`, `--no-cta`, `--store-url`, `--cta-label`, `--enable-extra-attributes`, `--taxonomy-csv`, `--required-tags`, `--strict-data`, `--max-long-pct`.
 
-### Catalogue complet des 10 scripts (`scripts/`)
+### Full Catalog of All 10 Scripts (`scripts/`)
 
-| Script | Rôle dans le pipeline | Options principales |
+| Script | Role in Pipeline | Key CLI Options |
 | :--- | :--- | :--- |
-| [run_pipeline.py](../scripts/run_pipeline.py) | Orchestrateur unique 6 Gates (s'arrête au premier échec) | `--input`, `--outdir`, `--output-csv`, `--lang`, `--theme`, `--accent-color`, `--default-stock`, `--enable-extra-attributes`, `--with-cta`/`--no-cta`, `--taxonomy-csv`, `--strict-data` |
-| [theme_registry.py](../scripts/theme_registry.py) | Gestion des thèmes, contraste WCAG et persistance [theme_config.json](./theme_config.json) | `--show`, `--set-default`, `--accent-color`, `--with-cta`/`--no-cta`, `--default-stock`, `--nomenclature`, `--enable-extra-attributes`/`--disable-extra-attributes`, `--reset` |
-| [audit_json_structure.py](../scripts/audit_json_structure.py) | **Gate 1/6** — Schéma V4, `editorial_formula`, `paired_variants`, disclaimer, clés metadata | `--dir` / `--files`, `--required-tags`, `--min-sections`, `--max-sections`, `--min-paras`, `--max-paras`, `--require-cta`, `--fix-disclaimer` |
-| [validate_product_data.py](../scripts/validate_product_data.py) | **Gate 2/6** — Specs obligatoires par catégorie, synchro Attributs 1–3, URLs `http(s)` | `--input`, `--batch`, `--category`, `--strict`, `--json-report` |
-| [audit_aioseo_sentences.py](../scripts/audit_aioseo_sentences.py) | **Gate 3/6 (unitaire)** — Phrases ≤ 20 mots, transitions 31–49 %, volume mots, hyperboles, H1 | `<target>`, `--lang auto\|en\|fr`, `--max-long-pct`, `--min-words`, `--max-words` |
-| [audit_batch_aioseo.py](../scripts/audit_batch_aioseo.py) | **Gate 3/6 (lot)** — Exécute `audit_aioseo_sentences.py` sur tout un dossier | `--dir` / `--files`, `--lang`, `--max-long-pct`, `--min-words`, `--max-words` |
-| [copywriting_remediation.py](../scripts/copywriting_remediation.py) | **Gate 4/6** — Détection & réécriture atomique neutre des hyperboles EN/FR | `detect --products-dir ... [--output ...] [--fail-on-detect]` / `rewrite --products-dir ...` |
-| [build_product_pack.py](../scripts/build_product_pack.py) | Compilateur HTML unitaire (`short-*.html` + `long-*.html` uniquement) | `--data`, `--outdir`, `--modele`, `--store-name`, `--store-url`, `--cta-label`, `--theme`, `--accent-color`, `--with-cta`/`--no-cta` |
-| [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py) | **Step 5/6** — Compilation HTML + CSV Parent-Enfant WooCommerce + vérif taxonomie | `--input`, `--outdir`, `--output-csv`, `--store-name`, `--theme`, `--accent-color`, `--default-stock`, `--enable-extra-attributes`, `--with-cta`/`--no-cta`, `--taxonomy-csv` |
-| [validate_html_template.py](../scripts/validate_html_template.py) | **Gate 6/6** — Validation structurelle HTML, volume éditorial exact et sécurité XSS | `--product-path`, `--data`, `--preset compact\|standard\|longform`, `--min-words`, `--max-words`, `--min-sections`, `--with-cta` |
+| [run_pipeline.py](../scripts/run_pipeline.py) | Unified 6-Gate orchestrator (stops on first failure) | `--input`, `--outdir`, `--output-csv`, `--lang`, `--theme`, `--accent-color`, `--default-stock`, `--enable-extra-attributes`, `--with-cta`/`--no-cta`, `--taxonomy-csv`, `--strict-data` |
+| [theme_registry.py](../scripts/theme_registry.py) | Theme registry, WCAG contrast helper & atomic [theme_config.json](./theme_config.json) CLI | `--show`, `--set-default`, `--accent-color`, `--with-cta`/`--no-cta`, `--default-stock`, `--nomenclature`, `--enable-extra-attributes`/`--disable-extra-attributes`, `--reset` |
+| [audit_json_structure.py](../scripts/audit_json_structure.py) | **Gate 1/6** — V4 schema, `editorial_formula`, `paired_variants`, disclaimer, metadata keys | `--dir` / `--files`, `--required-tags`, `--min-sections`, `--max-sections`, `--min-paras`, `--max-paras`, `--require-cta`, `--fix-disclaimer` |
+| [validate_product_data.py](../scripts/validate_product_data.py) | **Gate 2/6** — Required specs by category, Attribute 1–3 sync, strict `http(s)` URLs | `--input`, `--batch`, `--category`, `--strict`, `--json-report` |
+| [audit_aioseo_sentences.py](../scripts/audit_aioseo_sentences.py) | **Gate 3/6 (unit)** — Sentences ≤ 20 words, 31–49% transitions, word count, hyperboles, H1 | `<target>`, `--lang auto\|en\|fr`, `--max-long-pct`, `--min-words`, `--max-words` |
+| [audit_batch_aioseo.py](../scripts/audit_batch_aioseo.py) | **Gate 3/6 (batch)** — Runs `audit_aioseo_sentences.py` across a directory | `--dir` / `--files`, `--lang`, `--max-long-pct`, `--min-words`, `--max-words` |
+| [copywriting_remediation.py](../scripts/copywriting_remediation.py) | **Gate 4/6** — EN/FR hyperbole detector & atomic neutral rewriter | `detect --products-dir ... [--output ...] [--fail-on-detect]` / `rewrite --products-dir ...` |
+| [build_product_pack.py](../scripts/build_product_pack.py) | Unit HTML compiler (`short-*.html` + `long-*.html` only) | `--data`, `--outdir`, `--modele`, `--store-name`, `--store-url`, `--cta-label`, `--theme`, `--accent-color`, `--with-cta`/`--no-cta` |
+| [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py) | **Step 5/6** — Themed HTML + Parent-Child WooCommerce CSV compiler + taxonomy check | `--input`, `--outdir`, `--output-csv`, `--store-name`, `--theme`, `--accent-color`, `--default-stock`, `--enable-extra-attributes`, `--with-cta`/`--no-cta`, `--taxonomy-csv` |
+| [validate_html_template.py](../scripts/validate_html_template.py) | **Gate 6/6** — HTML structural check, exact editorial word count & XSS safety check | `--product-path`, `--data`, `--preset compact\|standard\|longform`, `--min-words`, `--max-words`, `--min-sections`, `--with-cta` |
 
 ---
 
-<a id="securite-depannage"></a>
-## 10. Sécurité intégrée & Dépannage rapide
+<a id="security-troubleshooting"></a>
+## 10. Built-in Security & Quick Troubleshooting
 
-### Protections actives par défaut (Defense-in-Depth)
-- **Anti-XSS HTML** : échappement systématique de tout contenu injecté + rejet des balises/vecteurs dangereux (`<script>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<svg>`, `<form>`, `<meta>`, `<link>`, `<base>`, `<style>`, `javascript:`, `vbscript:`, `data:text/html`, `url(javascript:...)`, `expression(...)`, handlers `on*=`, fermeture de commentaire HTML5 `--!>`) dans [build_product_pack.py](../scripts/build_product_pack.py) et [validate_html_template.py](../scripts/validate_html_template.py).
-- **Anti-Injection CSV (CWE-1236)** : neutralisation des cellules non-HTML débutant par `=`, `+`, `-`, `@`, `\t`, `\r` dans [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py).
-- **Validation stricte des URLs & Anti-concurrents** : schéma `http://` ou `https://` obligatoire avec domaine valide, sans caractères de contrôle, guillemets, backslashes (`\`) ni identifiants embarqués (`user:pass@`), et blocage des domaines tiers interdits dans Gates 1, 2, 5 et 6.
-- **Anti-Path Traversal & Collisions** : assainissement strict des slugs de sortie, vérification de confinement dans `--outdir`, désambiguïsation automatique des fichiers portant le même nom dans des dossiers différents et détection insensible à la casse des doublons `sku_suffix`.
-- **Protection DoS, Fail-Closed & Écritures atomiques** : plafond de lecture à **10 Mo** sur les JSON, HTML, `--data` et `--taxonomy-csv` (**1 Mo** sur `theme_config.json`), comportement *fail-closed* en Gate 4 sur fichier illisible, et écriture atomique (`tempfile` + `os.replace`) sur l'ensemble des fichiers générés (HTML, CSV, rapports et configs).
+### Defense-in-Depth Protections (Active by Default)
+- **HTML Anti-XSS**: automatic escaping of all injected fields + rejection of dangerous tags/vectors (`<script>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<svg>`, `<form>`, `<meta>`, `<link>`, `<base>`, `<style>`, `javascript:`, `vbscript:`, `data:text/html`, `url(javascript:...)`, `expression(...)`, `on*=` event handlers, HTML5 comment closing `--!>`) in [build_product_pack.py](../scripts/build_product_pack.py) and [validate_html_template.py](../scripts/validate_html_template.py).
+- **CSV Formula Injection Neutralization (CWE-1236)**: neutralizes non-HTML cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` in [compile_woocommerce_csv.py](../scripts/compile_woocommerce_csv.py).
+- **Strict URL Validation & Anti-Competitor Filter**: requires `http://` or `https://` with a valid host, rejects control characters, quotes, backslashes (`\`), and embedded credentials (`user:pass@`), and blocks third-party review/competitor domains across Gates 1, 2, 5, and 6.
+- **Anti-Path Traversal & Collision Guard**: strict output slug sanitization, `--outdir` confinement check, automatic disambiguation for identical filenames in different folders, and case-insensitive `sku_suffix` duplicate detection.
+- **DoS Protection, Fail-Closed & Atomic Writes**: **10 MB** read cap on JSON, HTML, `--data`, and `--taxonomy-csv` (**1 MB** on `theme_config.json`), *fail-closed* behavior in Gate 4 on unreadable files, and atomic writes (`tempfile` + `os.replace`) for all generated outputs (HTML, CSV, reports, and configs).
 
-<a id="depannage-rapide"></a>
-### Table de dépannage rapide (Erreurs fréquentes → Action)
+<a id="quick-troubleshooting"></a>
+### Quick Troubleshooting Table (Common Errors → Action)
 
-| Symptôme / Message d'erreur | Gate | Cause & Correction immédiate |
+| Symptom / Error Message | Gate | Cause & Immediate Fix |
 | :--- | :---: | :--- |
-| `Disclaimer text in 'full_specs.footer' does not include a standard specification notice` | Gate 1 | Utiliser une phrase débutant par `Avis de non-responsabilité (Spécifications) :` (FR) ou `Specifications Disclaimer:` (EN), ou lancer `audit_json_structure.py --fix-disclaimer`. |
-| `Sentence length: N sentence(s) > 20 words` | Gate 3 | Scinder les phrases signalées par numéro dans `intro_paragraph` ou `sections[].paragraphs` pour rester strictement ≤ 20 mots. |
-| `Transitions below 31%` ou `above 49%` | Gate 3 | Ajuster les connecteurs logiques naturels (`ainsi`, `par ailleurs`, `en outre`, `notamment`, `en revanche`, `cependant`, `donc`, `enfin`...) pour viser ~36–42 %. |
-| `Editorial Words out of range` | Gate 3 / 6 | Ajuster le texte pour rester dans `[target_words_min..target_words_max]`, ou mettre à jour `generation_metadata.editorial_formula` (`compact` / `standard` / `longform` / `custom`). |
-| `Hyperbole detected` | Gate 3 / 4 | Remplacer l'adjectif subjectif par un fait mesurable (ou exécuter `copywriting_remediation.py rewrite --products-dir "..."` puis relire). |
-| `Duplicate SKUs detected in export` | Step 5 | Vérifier `woocommerce_csv.SKU` et `paired_variants[].sku_suffix` pour garantir un SKU unique sur chaque parent et chaque variation. |
-| `Attribute 4` n'apparaît pas dans le CSV | Step 5 | Comportement normal (`Attribute 4` est désactivé par défaut). Passer `--enable-extra-attributes` (ou activer dans `theme_config.json` / `generation_metadata`) si demandé par l'utilisateur. |
+| `Disclaimer text in 'full_specs.footer' does not include a standard specification notice` | Gate 1 | Start the disclaimer with `Specifications Disclaimer:` (EN) or `Avis de non-responsabilité (Spécifications) :` (FR), or run `audit_json_structure.py --fix-disclaimer`. |
+| `Sentence length: N sentence(s) > 20 words` | Gate 3 | Split the reported sentences in `intro_paragraph` or `sections[].paragraphs` so every sentence stays ≤ 20 words. |
+| `Transitions below 31%` or `above 49%` | Gate 3 | Adjust natural transition words (`however`, `moreover`, `therefore`, `consequently`, `additionally`, `meanwhile`, `thus`, `finally`…) to target ~36–42%. |
+| `Editorial Words out of range` | Gate 3 / 6 | Adjust prose to stay within `[target_words_min..target_words_max]`, or update `generation_metadata.editorial_formula` (`compact` / `standard` / `longform` / `custom`). |
+| `Hyperbole detected` | Gate 3 / 4 | Replace subjective adjectives with measurable facts (or run `copywriting_remediation.py rewrite --products-dir "..."` then review manually). |
+| `Duplicate SKUs detected in export` | Step 5 | Check `woocommerce_csv.SKU` and `paired_variants[].sku_suffix` so every parent and variation has a globally unique SKU. |
+| `Attribute 4` missing from CSV | Step 5 | Expected behavior (`Attribute 4` is disabled by default). Pass `--enable-extra-attributes` (or enable it in `theme_config.json` / `generation_metadata`) when requested. |

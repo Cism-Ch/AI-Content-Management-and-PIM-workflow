@@ -99,15 +99,15 @@
   "woocommerce_csv": {
     "ID": "",
     "Type": "variable",
-    "SKU": "[MARQUE]-[MODELE]-SKU",
-    "Name": "[MARQUE] [MODELE]",
+    "SKU": "[BRAND]-[MODEL]-SKU",
+    "Name": "[BRAND] [MODEL]",
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
     "Stock": "",
     "Regular price": "{{PRICE}}",
     "Categories": "",
-    "Tags": "[MARQUE], [MODELE], [SERIE], Électroménager, [TYPOLOGIE_REFRIGERATEUR/LAVE_LINGE/CLIMATISEUR], [CAPACITE_L_OU_KG], [PUISSANCE_W], [CLASSE_ENERGIE], [FONCTION_CLE], {{CITY}}, {{STORE_NAME}}",
+    "Tags": "[BRAND], [MODEL], [SERIES], Home Appliances, [TYPE_FRIDGE/WASHER/AC], [CAPACITY_L_OR_KG], [POWER_W], [ENERGY_CLASS], [KEY_FEATURE], {{CITY}}, {{STORE_NAME}}",
     "Attribute 1 name": "Color",
     "Attribute 1 value(s)": "",
     "Attribute 1 default": "",
@@ -120,26 +120,26 @@
     "Attribute 4 global": "0"
   },
   "short_description": {
-    "title_format": "[MARQUE] [MODELE] : TAGLINE",
+    "title_format": "[BRAND] [MODEL] : TAGLINE",
     "brand_line": "",
     "marketing_conclusion": "",
     "teaser": "",
     "features": [
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       }
     ],
     "slogan_final": "",
@@ -162,40 +162,40 @@
       "items": [
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         }
       ]
     },
     "intro_paragraph": "",
     "sections": [
       {
-        "h2_title": "Performance et Conception",
+        "h2_title": "Performance and Design",
         "paragraphs": [
           "",
           ""
         ]
       },
       {
-        "h2_title": "Confort et Commodité",
+        "h2_title": "Comfort and Convenience",
         "paragraphs": [
           "",
           ""
         ]
       },
       {
-        "h2_title": "Fonctions Avancées et Durabilité",
+        "h2_title": "Advanced Features and Durability",
         "paragraphs": [
           "",
           ""
@@ -203,27 +203,27 @@
       }
     ],
     "full_specs_table": {
-      "title": "Fiche Technique Complète : [MARQUE] [MODELE]",
+      "title": "Full Technical Specifications : [BRAND] [MODEL]",
       "column_widths": [
         "30%",
         "30%",
         "40%"
       ],
       "column_headers": [
-        "Catégorie",
-        "Caractéristique",
-        "Détails"
+        "Category",
+        "Feature",
+        "Details"
       ],
       "sections": [
         {
-          "name": "Général",
+          "name": "General",
           "rows": [
             {
-              "label": "Marque & Modèle",
+              "label": "Brand & Model",
               "valeur": ""
             },
             {
-              "label": "Type d'appareil",
+              "label": "Appliance Type",
               "valeur": ""
             },
             {
@@ -231,24 +231,24 @@
               "valeur": ""
             },
             {
-              "label": "Coloris",
+              "label": "Colors",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Énergie",
+          "name": "Energy",
           "rows": [
             {
-              "label": "Classe Énergétique",
+              "label": "Energy Class",
               "valeur": ""
             },
             {
-              "label": "Consommation annuelle",
+              "label": "Annual Consumption",
               "valeur": ""
             },
             {
-              "label": "Niveau Sonore",
+              "label": "Noise Level",
               "valeur": ""
             }
           ]
@@ -257,32 +257,32 @@
           "name": "Dimensions",
           "rows": [
             {
-              "label": "Dimensions (HxLxP)",
+              "label": "Dimensions (HxWxD)",
               "valeur": ""
             },
             {
-              "label": "Poids Net",
+              "label": "Net Weight",
               "valeur": ""
             },
             {
-              "label": "Capacité Totale",
+              "label": "Total Capacity",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Technologie",
+          "name": "Technology",
           "rows": [
             {
-              "label": "Système de froid/cuisson",
+              "label": "Cooling / Cooking System",
               "valeur": ""
             },
             {
-              "label": "Programmes / Fonctions",
+              "label": "Programs / Functions",
               "valeur": ""
             },
             {
-              "label": "Connectivité",
+              "label": "Connectivity",
               "valeur": ""
             }
           ]

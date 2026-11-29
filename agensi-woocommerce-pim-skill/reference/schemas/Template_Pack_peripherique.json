@@ -3,7 +3,7 @@
   "schema_version": "4.4",
   "product_type": "tech",
   "template_group": "TECH",
-  "energy_rating": "Non spécifiée (voir sur emballage constructeur)",
+  "energy_rating": "Not specified (see manufacturer packaging)",
   "generation_metadata": {
     "generated_date": "{{YYYY-MM-DD}}",
     "confidence_level": "high",
@@ -83,18 +83,18 @@
   "woocommerce_csv": {
     "ID": "",
     "Type": "variable",
-    "SKU": "[MARQUE]-[MODELE]-SKU",
-    "Name": "[MARQUE] [MODELE]",
+    "SKU": "[BRAND]-[MODEL]-SKU",
+    "Name": "[BRAND] [MODEL]",
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
     "Stock": "",
     "Regular price": "{{PRICE}}",
     "Categories": "",
-    "Tags": "[MARQUE], [MODELE], Périphérique, Accessoire, [TYPOLOGIE_CLAVIER/SOURIS/HUB], [CONNECTIVITE_SANS_FIL/BLUETOOTH], [COMPATIBILITE_PC_MAC], {{CITY}}, {{STORE_NAME}}",
+    "Tags": "[BRAND], [MODEL], Peripheral, Accessory, [TYPE_KEYBOARD/MOUSE/HUB], [CONNECTIVITY_WIRELESS/BLUETOOTH], [COMPATIBILITY_PC_MAC], {{CITY}}, {{STORE_NAME}}",
     "Attribute 1 name": "Color",
-    "Attribute 1 value(s)": "Noir | Blanc",
-    "Attribute 1 default": "Noir",
+    "Attribute 1 value(s)": "Black | White",
+    "Attribute 1 default": "Black",
     "Attribute 1 visible": "1",
     "Attribute 1 global": "1",
     "Attribute 4 name": "",
@@ -104,26 +104,26 @@
     "Attribute 4 global": "0"
   },
   "short_description": {
-    "title_format": "[MARQUE] [MODELE] : TAGLINE",
+    "title_format": "[BRAND] [MODEL] : TAGLINE",
     "brand_line": "",
     "marketing_conclusion": "",
     "teaser": "",
     "features": [
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       }
     ],
     "slogan_final": "",
@@ -146,19 +146,19 @@
       "items": [
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         }
       ]
     },
@@ -188,74 +188,74 @@
     ],
     "full_specs": {
       "header": {
-        "title": "Fiche Technique : [MARQUE] [MODELE]",
-        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+        "title": "Technical Specifications : [BRAND] [MODEL]",
+        "subtitle": "Hardware specifications of the [BRAND] [MODEL]."
       },
       "sections": [
         {
-          "name": "Design & Ergonomie",
+          "name": "Design & Ergonomics",
           "rows": [
             {
               "label": "Dimensions",
               "valeur": ""
             },
             {
-              "label": "Poids",
+              "label": "Weight",
               "valeur": ""
             },
             {
-              "label": "Matériaux",
+              "label": "Materials",
               "valeur": ""
             },
             {
-              "label": "Coloris",
+              "label": "Colors",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Caractéristiques Techniques",
+          "name": "Technical Specifications",
           "rows": [
             {
-              "label": "Type de périphérique",
+              "label": "Peripheral Type",
               "valeur": ""
             },
             {
-              "label": "Capteur / Touches / Débit",
+              "label": "Sensor / Switches / Throughput",
               "valeur": ""
             },
             {
-              "label": "Fonctions clés",
+              "label": "Key Features",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Connectivité & Compatibilité",
+          "name": "Connectivity & Compatibility",
           "rows": [
             {
               "label": "Interface",
               "valeur": ""
             },
             {
-              "label": "Sans-fil / Câble",
+              "label": "Wireless / Wired",
               "valeur": ""
             },
             {
-              "label": "Systèmes compatibles",
+              "label": "Compatible Systems",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Alimentation & Contenu",
+          "name": "Power & Box Contents",
           "rows": [
             {
-              "label": "Alimentation / Batterie",
+              "label": "Power / Battery",
               "valeur": ""
             },
             {
-              "label": "Contenu de la boîte",
+              "label": "Box Contents",
               "valeur": ""
             }
           ]

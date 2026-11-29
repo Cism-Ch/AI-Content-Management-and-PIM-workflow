@@ -3,7 +3,7 @@
   "schema_version": "4.4",
   "product_type": "tech",
   "template_group": "TECH",
-  "energy_rating": "Non spécifiée (voir sur emballage constructeur)",
+  "energy_rating": "Not specified (see manufacturer packaging)",
   "generation_metadata": {
     "generated_date": "{{YYYY-MM-DD}}",
     "confidence_level": "high",
@@ -88,23 +88,23 @@
   "woocommerce_csv": {
     "ID": "",
     "Type": "variable",
-    "SKU": "[MARQUE]-[MODELE]-SKU",
-    "Name": "[MARQUE] [MODELE]",
+    "SKU": "[BRAND]-[MODEL]-SKU",
+    "Name": "[BRAND] [MODEL]",
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
     "Stock": "",
     "Regular price": "{{PRICE}}",
-    "Categories": "High-Tech > Stockage > [MARQUE]",
-    "Tags": "[MARQUE], [MODELE], Stockage, [TYPOLOGIE_SSD_EXTERNE/NVME/DISQUE_DUR], [INTERFACE_USB_C/THUNDERBOLT], [VITESSE_LECTURE_MO_S], [FORMAT_PORTABLE/INTERNE], {{CITY}}, {{STORE_NAME}}",
+    "Categories": "Electronics > Storage > [BRAND]",
+    "Tags": "[BRAND], [MODEL], Storage, [TYPE_EXTERNAL_SSD/NVME/HDD], [INTERFACE_USB_C/THUNDERBOLT], [READ_SPEED_MB_S], [FORM_FACTOR_PORTABLE/INTERNAL], {{CITY}}, {{STORE_NAME}}",
     "Attribute 1 name": "Color",
-    "Attribute 1 value(s)": "Noir | Noir/Gris",
-    "Attribute 1 default": "Noir",
+    "Attribute 1 value(s)": "Black | Black/Gray",
+    "Attribute 1 default": "Black",
     "Attribute 1 visible": "1",
     "Attribute 1 global": "1",
-    "Attribute 2 name": "Stockage",
-    "Attribute 2 value(s)": "256 Go | 512 Go | 1 To | 2 To",
-    "Attribute 2 default": "512 Go",
+    "Attribute 2 name": "Storage",
+    "Attribute 2 value(s)": "256 GB | 512 GB | 1 TB | 2 TB",
+    "Attribute 2 default": "512 GB",
     "Attribute 2 visible": "1",
     "Attribute 2 global": "1",
     "Attribute 4 name": "",
@@ -114,26 +114,26 @@
     "Attribute 4 global": "0"
   },
   "short_description": {
-    "title_format": "[MARQUE] [MODELE] : TAGLINE",
+    "title_format": "[BRAND] [MODEL] : TAGLINE",
     "brand_line": "",
     "marketing_conclusion": "",
     "teaser": "",
     "features": [
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       }
     ],
     "slogan_final": "",
@@ -152,23 +152,23 @@
     },
     "h1": "",
     "experience_box": {
-      "box_title": "LES POINTS FORTS EN UN COUP D'ŒIL",
+      "box_title": "KEY HIGHLIGHTS AT A GLANCE",
       "items": [
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         }
       ]
     },
@@ -198,19 +198,19 @@
     ],
     "full_specs": {
       "header": {
-        "title": "Fiche Technique : [MARQUE] [MODELE]",
-        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+        "title": "Technical Specifications : [BRAND] [MODEL]",
+        "subtitle": "Hardware specifications of the [BRAND] [MODEL]."
       },
       "sections": [
         {
-          "name": "Capacité & Interface",
+          "name": "Capacity & Interface",
           "rows": [
             {
-              "label": "Capacités disponibles",
+              "label": "Available Capacities",
               "valeur": ""
             },
             {
-              "label": "Format",
+              "label": "Form Factor",
               "valeur": ""
             },
             {
@@ -220,52 +220,52 @@
           ]
         },
         {
-          "name": "Performances",
+          "name": "Performance",
           "rows": [
             {
-              "label": "Vitesse en lecture",
+              "label": "Read Speed",
               "valeur": ""
             },
             {
-              "label": "Vitesse en écriture",
+              "label": "Write Speed",
               "valeur": ""
             },
             {
-              "label": "Type de mémoire",
+              "label": "Memory Type",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Sécurité & Compatibilité",
+          "name": "Security & Compatibility",
           "rows": [
             {
-              "label": "Chiffrement / Protection",
+              "label": "Encryption / Protection",
               "valeur": ""
             },
             {
-              "label": "Compatibilité OS",
+              "label": "OS Compatibility",
               "valeur": ""
             },
             {
-              "label": "Garantie constructeur",
+              "label": "Manufacturer Warranty",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Design & Physique",
+          "name": "Design & Physical",
           "rows": [
             {
               "label": "Dimensions",
               "valeur": ""
             },
             {
-              "label": "Poids",
+              "label": "Weight",
               "valeur": ""
             },
             {
-              "label": "Coloris",
+              "label": "Colors",
               "valeur": ""
             }
           ]

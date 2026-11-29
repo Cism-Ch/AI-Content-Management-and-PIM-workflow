@@ -3,7 +3,7 @@
   "schema_version": "4.4",
   "product_type": "tech",
   "template_group": "TECH",
-  "energy_rating": "Non spécifiée (voir sur emballage constructeur)",
+  "energy_rating": "Not specified (see manufacturer packaging)",
   "generation_metadata": {
     "generated_date": "{{YYYY-MM-DD}}",
     "confidence_level": "high",
@@ -92,18 +92,18 @@
   "woocommerce_csv": {
     "ID": "",
     "Type": "variable",
-    "SKU": "[MARQUE]-[MODELE]-SKU",
-    "Name": "[MARQUE] [MODELE]",
+    "SKU": "[BRAND]-[MODEL]-SKU",
+    "Name": "[BRAND] [MODEL]",
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
     "Stock": "",
     "Regular price": "{{PRICE}}",
-    "Categories": "High-Tech > Montres Connectées > [MARQUE]",
-    "Tags": "[MARQUE], [MODELE], Montre connectée, Smartwatch, Suivi Santé, [ECRAN_TECH], [BATTERIE_MAH], [ETANCHEITE], {{CITY}}, {{STORE_NAME}}",
+    "Categories": "Electronics > Smartwatches > [BRAND]",
+    "Tags": "[BRAND], [MODEL], Smartwatch, Wearable, Health Tracking, [DISPLAY_TECH], [BATTERY_MAH], [WATER_RESISTANCE], {{CITY}}, {{STORE_NAME}}",
     "Attribute 1 name": "Color",
-    "Attribute 1 value(s)": "Couleur 1 | Couleur 2",
-    "Attribute 1 default": "Couleur 1",
+    "Attribute 1 value(s)": "Color 1 | Color 2",
+    "Attribute 1 default": "Color 1",
     "Attribute 1 visible": "1",
     "Attribute 1 global": "1",
     "Attribute 4 name": "",
@@ -113,26 +113,26 @@
     "Attribute 4 global": "0"
   },
   "short_description": {
-    "title_format": "[MARQUE] [MODELE] : TAGLINE",
+    "title_format": "[BRAND] [MODEL] : TAGLINE",
     "brand_line": "",
     "marketing_conclusion": "",
     "teaser": "",
     "features": [
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       },
       {
         "feature": "",
-        "benefice": ""
+        "benefit": ""
       }
     ],
     "slogan_final": "",
@@ -155,19 +155,19 @@
       "items": [
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         },
         {
           "feature": "",
-          "benefice": ""
+          "benefit": ""
         }
       ]
     },
@@ -197,48 +197,48 @@
     ],
     "full_specs": {
       "header": {
-        "title": "Fiche Technique : [MARQUE] [MODELE]",
-        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+        "title": "Technical Specifications : [BRAND] [MODEL]",
+        "subtitle": "Hardware specifications of the [BRAND] [MODEL]."
       },
       "sections": [
         {
-          "name": "Design & Boîtier",
+          "name": "Design & Case",
           "rows": [
             {
               "label": "Dimensions",
               "valeur": ""
             },
             {
-              "label": "Poids",
+              "label": "Weight",
               "valeur": ""
             },
             {
-              "label": "Matériaux & Bracelet",
+              "label": "Materials & Strap",
               "valeur": ""
             },
             {
-              "label": "Étanchéité",
+              "label": "Water & Dust Resistance",
               "valeur": ""
             },
             {
-              "label": "Coloris",
+              "label": "Colors",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Écran",
+          "name": "Display",
           "rows": [
             {
-              "label": "Taille",
+              "label": "Size",
               "valeur": ""
             },
             {
-              "label": "Technologie",
+              "label": "Technology",
               "valeur": ""
             },
             {
-              "label": "Définition",
+              "label": "Resolution",
               "valeur": ""
             },
             {
@@ -248,14 +248,14 @@
           ]
         },
         {
-          "name": "Santé & Sport",
+          "name": "Health & Fitness",
           "rows": [
             {
-              "label": "Capteurs santé",
+              "label": "Health Sensors",
               "valeur": ""
             },
             {
-              "label": "Modes sportifs",
+              "label": "Sports Modes",
               "valeur": ""
             },
             {
@@ -265,35 +265,35 @@
           ]
         },
         {
-          "name": "Batterie & Charge",
+          "name": "Battery & Charging",
           "rows": [
             {
-              "label": "Capacité",
+              "label": "Capacity",
               "valeur": ""
             },
             {
-              "label": "Autonomie",
+              "label": "Battery Life",
               "valeur": ""
             },
             {
-              "label": "Charge",
+              "label": "Charging",
               "valeur": ""
             }
           ]
         },
         {
-          "name": "Connectivité & Système",
+          "name": "Connectivity & System",
           "rows": [
             {
               "label": "Bluetooth / Wi-Fi / NFC",
               "valeur": ""
             },
             {
-              "label": "Système",
+              "label": "System",
               "valeur": ""
             },
             {
-              "label": "Compatibilité smartphone",
+              "label": "Smartphone Compatibility",
               "valeur": ""
             }
           ]
