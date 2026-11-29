@@ -1,11 +1,11 @@
-# Documentation Technique de Référence — `agensi-woocommerce-pim-skill` (V4.4)
+# Documentation Technique de Référence — `AI content Management and PIM skill` (V4.4)
 
 > **Point d'entrée du workflow** : [SKILL.md](../SKILL.md)  
 > **Exemple 100 % valide (QA PASS)** : [example-product.json](./example-product.json)  
 > **Studio visuel hors-ligne** : [theme-preview.html](./html/theme-preview.html)  
 > **Configuration persistante active** : [theme_config.json](./theme_config.json)
 
-Ce manuel de référence détaille l'ensemble des capacités, règles métiers, schémas, options CLI et garanties qualité du skill **`agensi-woocommerce-pim-skill`**. Il est organisé avec des **ancres explicites** et des **liens relatifs directs** pour permettre aux agents autonomes et aux opérateurs d'accéder instantanément à n'importe quelle spécification.
+Ce manuel de référence détaille l'ensemble des capacités, règles métiers, schémas, options CLI et garanties qualité du skill **`AI content Management and PIM skill`** (`ai-content-management-and-pim-skill`). Il est organisé avec des **ancres explicites** et des **liens relatifs directs** pour permettre aux agents autonomes et aux opérateurs d'accéder instantanément à n'importe quelle spécification.
 
 ---
 
@@ -27,7 +27,7 @@ Ce manuel de référence détaille l'ensemble des capacités, règles métiers, 
 <a id="vue-densemble"></a>
 ## 1. Vue d'ensemble & Livrables concrets
 
-`agensi-woocommerce-pim-skill` est un moteur autonome de production catalogue **PIM → WooCommerce** basé sur le principe **Parent-First Audit Gate** : chaque fiche produit parente (JSON) doit passer **100 % des contrôles structurels, factuels, AIOSEO et anti-hyperbole** avant toute compilation HTML ou expansion des déclinaisons dans le CSV final.
+`AI content Management and PIM skill` est un moteur autonome de production catalogue **PIM → WooCommerce** basé sur le principe **Parent-First Audit Gate** : chaque fiche produit parente (JSON) doit passer **100 % des contrôles structurels, factuels, AIOSEO et anti-hyperbole** avant toute compilation HTML ou expansion des déclinaisons dans le CSV final.
 
 ```text
 Demande produit / Fichier catalogue (CSV, XLSX, JSON)

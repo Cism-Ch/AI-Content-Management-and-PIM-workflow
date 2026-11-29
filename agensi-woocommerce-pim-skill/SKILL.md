@@ -1,5 +1,5 @@
 ---
-name: agensi-woocommerce-pim-skill
+name: ai-content-management-and-pim-skill
 description: "Autonomous end-to-end WooCommerce PIM & catalog production workflow (V4.4 Parent-First Audit Gate): automatic EN/FR language detection, interactive offline theme & brand color studio (4 themes + custom #HEX accent with WCAG contrast), verified product sourcing, optional weight policy, adaptive editorial formula (compact/standard/longform/custom), 3-persona factual & AIOSEO copywriting, security-hardened single-command QA + HTML + Parent-Child WooCommerce CSV pipeline, and optional taxonomy verification."
 version: "4.4.0"
 ---
