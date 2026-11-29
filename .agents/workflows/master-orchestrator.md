@@ -1,10 +1,10 @@
 ---
-description: "Le Chef d'Atelier. Workflow maître (V3.4) qui orchestre l'ensemble de la chaîne de production : Data -> Rédaction Parents -> Audit Parents QA -> Duplication Variantes -> CSV."
+description: "Le Chef d'Atelier. Workflow maître (V4.4) qui orchestre toute la chaîne de production : Langue & Thème -> Data -> Rédaction Parents (formule adaptative) -> Pipeline 6 Gates (QA + HTML thématisé + CSV Parent-Enfant)."
 ---
 
-# 👑 Workflow Master Orchestrator (V3.4 - `/master-orchestrator`)
+# 👑 Workflow Master Orchestrator (V4.4 — `/master-orchestrator`)
 
-Ce workflow est le **point d'entrée unique** de l'usine de production de My-eStore. L'Orchestrateur pilote les autres agents IA, gère les transferts de données entre eux, et s'assure que le **Gate d'Audit Qualité sur les Modèles Parents (Parent-First)** est strictement validé avant la duplication.
+Ce workflow est le **point d'entrée unique** de l'usine de production PIM WooCommerce. L'Orchestrateur pilote les agents spécialisés et garantit le passage à **100% PASS** du **Gate d'Audit Qualité sur les Modèles Parents (Parent-First)** avant toute compilation HTML ou export CSV.
 
 ---
 
@@ -12,39 +12,49 @@ Ce workflow est le **point d'entrée unique** de l'usine de production de My-eSt
 ```
 /master-orchestrator [Nom de la série ou du produit]
 ```
-*(Ex: `/master-orchestrator Blackview All`)*
+*(Ex : `/master-orchestrator Samsung Galaxy S26 Series`)*
 
 ---
 
-## 🎯 Séquence d'Orchestration V3.4 (Parent-First)
+## 🎯 Séquence d'Orchestration V4.4 (Parent-First)
 
-### Étape 1 : Collecte des Données Brutes, Pré-check & Cadrage des Déclinaisons (L'Investigateur)
-- L'Orchestrateur lance la collecte et vérification des spécifications parentes :
-  `python scripts/tools/product_data/check_product_existence.py --product "[Produit]"`
-- Il invoque l'Agent Data pour générer les fichiers JSON techniques parents certified dans `product-data/[marque]/`.
-- **Règle d'Or préalable** : L'Investigateur DOIT obligatoirement identifier si les configurations matérielles sont dépendantes (couples spécifiques RAM/ROM/Couleurs). Si oui, il renseigne formellement le tableau `paired_variants` à la racine du JSON parent dès cette étape, et synchronise `Attribute 1, 2, 3` avant tout passage en rédaction.
+### Étape 0 : Détection Langue (EN/FR) & Onboarding Thème Visuel
+1. **Détecter la langue** (`fr` ou `en`) dès la demande utilisateur et verrouiller `generation_metadata.language`.
+2. **Résoudre le thème visuel, la couleur d'accent `#RRGGBB` et le mode CTA** (politique 4 priorités non bloquante) :
+   - Vérifier `config/theme_config.json` via `python scripts/theme_registry.py --show`.
+   - Si `"confirmed_by_user": false` en session interactive (sans thème explicite dans le prompt), partager [`Templates/theme-preview.html`](../../Templates/theme-preview.html) (studio 100% hors-ligne) et demander en **une seule question** : thème (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`), couleur `#RRGGBB` optionnelle, et boutons CTA (`OFF` par défaut ou `ON`). Enregistrer le choix avec :
+     ```bash
+     python scripts/theme_registry.py --set-default "<theme>" --accent-color "<#RRGGBB>"
+     ```
 
-### Étape 2 : Rédaction 3 Personas sur Modèles Parents (Les Makers)
-- L'Orchestrateur confie la rédaction des JSON parents aux 3 personas séquentiels (Copywriter > SEO > Intégrateur V3.4).
-- Il s'assure que le bloc `full_specs` est positionné dans `long_description` au-dessus de `cta`.
+### Étape 1 : Collecte des Données Brutes & Cadrage des Déclinaisons (L'Investigateur)
+- Vérifier l'existence et les spécifications officielles en temps réel via [`/generate-product-data`](generate-product-data.md).
+- **Règle d'Or `paired_variants`** : Identifier si les configurations RAM/ROM/Couleurs sont couplées de façon exclusive ; formaliser la matrice exacte dans `paired_variants[]` et synchroniser `Attribute 1, 2, 3`.
+- **Poids strictement optionnel** : Ne jamais inventer ni estimer le poids ; aucune fourchette arbitraire par catégorie n'est imposée.
 
-### Étape 3 : Audit Qualité QA sur Modèles Parents (Le Checker — GATE PARENT)
-- Dès qu'un JSON parent est créé dans `product-data/`, l'Orchestrateur invoque l'Inspecteur : `/audit-product-pack product-data/[marque]/[parent_json]`.
-- L'Inspecteur valide :
-  1. Structure JSON Parents V3.4 (`audit_json_structure.py`).
-  2. AIOSEO & Lisibilité (<20 mots/phrase, 31-49% transitions via `audit_batch_aioseo.py`).
-  3. Zéro hyperbole (`copywriting_remediation.py`).
-  4. Cohérence absolue des déclinaisons `paired_variants` avec les attributs WooCommerce parents.
-- **Boucle de correction** : En cas d'échec, le Maker réécrit uniquement le JSON parent jusqu'à l'obtention du statut **100% PASS**.
+### Étape 2 : Rédaction 3 Personas & Formule Éditoriale Adaptative (Les Makers)
+- Appliquer les 3 personas séquentiels dans la langue détectée (`en` ou `fr`) via [`/production-industrielle-v3`](production-industrielle-v3.md) ou [`/produce-appliance`](produce-appliance.md).
+- Choisir et déclarer `generation_metadata.editorial_formula` (`compact` 300–450 mots, `standard` 450–650 mots, `longform` 700–1000 mots, ou `custom`), en maintenant les ratios invariants (`0%` >20 mots, `31%–49%` transitions).
+- Positionner `full_specs` (ou `full_specs_table`) **dans `long_description`** ; laisser `cta` omis sauf demande explicite.
 
-### Étape 4 : Compilation HTML sur Modèle Parent (Sans Duplication Physique)
-- La duplication vers des sous-dossiers physiques par variante est **désactivée**.
-- L'Orchestrateur exécute la compilation HTML directement sur le modèle parent : `python scripts/build-product-pack-v3.py --data "products/[serie-all]/[slug]/pack-data-[slug].json" --outdir "products/[serie-all]/[slug]" --modele [slug] --serie [serie-all] --skip-validation`.
+### Étape 3 : Exécution du Pipeline Unifié 6 Gates (QA + HTML + CSV Parent-Enfant)
+Exécuter l'orchestrateur unifié sur le fichier ou dossier JSON parent :
+```bash
+python scripts/run_pipeline.py \
+  --input "product-data/[marque]" \
+  --outdir "products/[marque]/compiled" \
+  --output-csv "products/[marque]/woocommerce-import-[marque].csv" \
+  --lang auto \
+  --store-name "My-eStore" \
+  --taxonomy-csv "Categories_produits_du_store.csv"
+```
+Ce script exécute dans l'ordre et bloque immédiatement au premier échec (`exit 1`) :
+1. **Gate 1** : `audit_json_structure.py` (Schéma V4.4, `editorial_formula`, `paired_variants`, URLs sûres).
+2. **Gate 2** : `validate_product_data.py` (Specs requises, poids optionnel, synchro Attributs 1–3, ≥2 sources `http(s)`).
+3. **Gate 3** : `audit_batch_aioseo.py` (`0%` >20 mots, `31–49%` transitions, bornes `editorial_formula`, `0` hyperbole, H1 Standard B).
+4. **Gate 4** : `copywriting_remediation.py detect --fail-on-detect` (Zéro hyperbole EN/FR).
+5. **Step 5** : `compile_woocommerce_csv.py` (HTML thématisé `long-*.html` + `short-*.html`, aucun `specs-*.html`, CSV Parent-Enfant `variable` + `variation`, 100% SKUs uniques, protection CSV Formula Injection).
+6. **Gate 6** : `validate_html_template.py --data <parent.json>` (Validation structurelle agnostique thème, exactitude word count éditorial JSON=HTML, contrôle sécurité anti-XSS).
 
-### Étape 5 : Export CSV WooCommerce, Génération Parent-Enfant & Réconciliation Store IDs
-- L'Orchestrateur lance le script de compilation finale qui génère le CSV consolidé `import-v2-[serie-all].csv` avec les relations **Parent-Enfant (Ligne `variable` Parent + N Lignes `variation` Enfants)**.
-- Validation de l'unicité de 100% des SKUs et de la présence du poids en kg dans `Attribute 4`.
-- **Réconciliation des Identifiants Store** (avant tout import en production pour préserver l'historique SEO et éviter les doublons) :
-  ```bash
-  python scripts/tools/data_processing/link_store_ids_v3.4.py --csv "products/import-v2-[marque].csv"
-  ```
+- **Boucle Maker/Checker** : En cas d'échec, corriger uniquement le JSON parent concerné et relancer `scripts/run_pipeline.py` jusqu'à `[ALL 6 GATES PASSED]` (`exit 0`).
+- **Rapport final** : Toujours préciser la langue, le thème/couleur d'accent, le mode CTA (`OFF`/`ON`), la formule éditoriale appliquée (`preset`, plage de mots, H2, ratio `T/N`) et les scripts de validation exécutés.

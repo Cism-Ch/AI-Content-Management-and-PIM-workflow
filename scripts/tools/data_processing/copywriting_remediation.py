@@ -1,186 +1,150 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Outil industriel d'assainissement et de remédiation rédactionnelle pour My-eStore.
-Permet d'auditer et d'auto-corriger les tournures publicitaires exagérées (hyperboles)
-à l'échelle de n'importe quel catalogue de marque.
+copywriting_remediation.py — Hyperbole detector & factual copywriting remediator (EN + FR).
+
+Usage:
+  python scripts/copywriting_remediation.py detect --products-dir "product-data/" --output "hyperboles-report.md"
+  python scripts/copywriting_remediation.py detect --products-dir "product-data/" --fail-on-detect
+  python scripts/copywriting_remediation.py rewrite --products-dir "product-data/"
 """
 
-import os
-import sys
-import json
-import glob
-import re
 import argparse
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
 
-# Configure stdout to support UTF-8 characters on Windows console
-if hasattr(sys.stdout, 'reconfigure'):
-    sys.stdout.reconfigure(encoding='utf-8')
+MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 SEVERE_WORDS = [
-    r"monstrueux(se)?(s)?",
-    r"majestueux(se)?(s)?", r"majestueusement",
-    r"fièrement",
-    r"merveille(s)?",
-    r"pulvérise(nt)?",
-    r"victorieusement",
-    r"ingénieux(se)?",
-    r"magnifique(s)?", r"magnifiquement",
-    r"spectaculaire(s)?",
-    r"époustouflant(e)?(s)?",
-    r"sensationnel(le)?(s)?",
-    r"colossal(e)?(s)?", r"colossaux",
-    r"somptueux(se)?(s)?",
-    r"luxueux(se)?(s)?",
-    r"séduction fatale",
-    r"le summum",
-    r"chef-d'œuvre(s)?", r"chef-d’œuvre(s)?",
-    r"sublime(s)?",
-    r"prestigieux(se)?(s)?",
-    r"prodigieux(se)?(s)?",
-    r"extraordinaire(s)?",
-    r"merveilleux(se)?(s)?",
-    r"divin(e)?(s)?",
-    r"magique(s)?",
-    r"invulnérable(s)?",
-    r"rutilant(e)?(s)?",
-    r"impitoyable(s)?",
-    r"terrible(s)?",
-    r"fabuleux(se)?(s)?",
-    r"phénoménal(e)?(s)?", r"phénoménaux",
-    r"inestimable(s)?"
+    # English
+    r"unbelievable", r"revolutionary", r"game[- ]changer", r"game[- ]changing",
+    r"masterpiece", r"breathtaking", r"unmatched", r"unparalleled", r"unprecedented",
+    r"spectacular", r"phenomenal", r"exceptional", r"extraordinary", r"magical",
+    r"sublime", r"ultimate", r"flawless", r"fabulous", r"miraculous", r"mind[- ]blowing",
+    r"stunning", r"incredible", r"colossal", r"monstrous", r"invincible",
+    r"groundbreaking", r"sensational",
+    # French
+    r"incroyable(s)?", r"révolutionnaire(s)?", r"le summum",
+    r"chef-d'œuvre(s)?", r"chef-d’œuvre(s)?", r"époustouflant(e)?(s)?",
+    r"inégalé(e)?(s)?", r"sans précédent", r"phénoménal(e)?(s)?", r"phénoménaux",
+    r"exceptionnel(le)?(s)?", r"extraordinaire(s)?", r"magique(s)?",
+    r"ultime(s)?", r"parfait(e)?(s)?", r"fabuleux(se)?(s)?", r"formidable(s)?",
+    r"merveilleux(se)?(s)?", r"prodigieux(se)?(s)?", r"monstrueux(se)?(s)?",
+    r"majestueux(se)?(s)?", r"majestueusement", r"fièrement", r"pulvérise(nt)?",
+    r"victorieusement", r"magnifique(s)?", r"magnifiquement", r"somptueux(se)?(s)?",
+    r"luxueux(se)?(s)?", r"prestigieux(se)?(s)?", r"divin(e)?(s)?",
+    r"invulnérable(s)?", r"rutilant(e)?(s)?", r"impitoyable(s)?",
+    r"sensationnel(le)?(s)?", r"inestimable(s)?",
 ]
 
 SUBSTRING_REPLACEMENTS = {
-    # fièrement
-    "s'impose fièrement": "s'impose",
-    "arbore très fièrement": "arbore",
-    "s'appuie fièrement": "s'appuie",
-    "affichez fièrement": "affichez",
-    "exhibe très fièrement": "exhibe",
-    "arbore fièrement": "arbore",
-    "démolit fièrement": "dépasse",
-    "portez fièrement": "portez",
-    "arborer fièrement": "arborer",
-    "accompagne fièrement": "accompagne",
-    "se distingue fièrement": "se distingue",
-    "déploie fièrement": "déploie",
-
-    # magnifique
-    "magnifique écran": "écran",
-    "magnifiques dalles": "dalles",
-    "magnifique machine": "machine",
-    "magnifique bijou": "bijou",
-    "magnifique personnalisation": "personnalisation",
-    "magnifiquement occupée": "occupée",
-    "gère magnifiquement": "gère",
-    "s'étalent magnifiquement": "s'étalent",
-    "magnifiques créations": "créations",
-    "magnifique": "raffiné",
-
-    # merveille
-    "véritable merveille technologique": "moniteur",
-    "merveille numérique": "montre",
-    "merveille horlogère": "montre",
-    "pure merveille de": "unité de",
-    "merveille": "appareil",
-
-    # pulvérise
-    "pulvérise victorieusement les": "dépasse les",
-    "pulvérise les standards": "surpasse les standards",
-    "pulvérise la frêle concurrence": "se distingue",
-    "pulvérise facilement les": "gère les",
+    # English neutral rewrites
+    "revolutionary": "advanced",
+    "unmatched": "high",
+    "unparalleled": "strong",
+    "breathtaking": "crisp",
+    "spectacular": "vivid",
+    "phenomenal": "strong",
+    "exceptional": "solid",
+    "extraordinary": "notable",
+    "magical": "smooth",
+    "ultimate": "complete",
+    "flawless": "consistent",
+    "stunning": "sharp",
+    "incredible": "high",
+    "mind-blowing": "impressive",
+    "game-changing": "practical",
+    "game-changer": "useful upgrade",
+    "groundbreaking": "modern",
+    # French neutral rewrites
+    "révolutionnaire": "avancé",
+    "inégalé": "élevé",
+    "époustouflant": "net",
+    "spectaculaire": "marqué",
+    "phénoménal": "élevé",
+    "exceptionnel": "solide",
+    "extraordinaire": "notable",
+    "magique": "fluide",
+    "ultime": "complet",
+    "parfait": "adapté",
+    "magnifique": "soigné",
+    "majestueux": "sobre",
+    "fièrement": "",
     "pulvérise": "dépasse",
-
-    # victorieusement
-    "repousse victorieusement": "repousse",
-    "surmontez victorieusement": "surmontez",
-    "perce victorieusement": "perce",
-    "déclenche victorieusement": "déclenche",
     "victorieusement": "efficacement",
-
-    # majestueux / majestueusement
-    "se déploie majestueusement": "se déploie",
-    "exhibe majestueusement": "exhibe",
-    "déploie majestueusement": "déploie",
-    "bouleverse majestueusement": "bouleverse",
-    "majestueux système": "système",
-    "majestueuse Blackview": "Blackview",
-    "majestueux rectangle": "rectangle",
-    "s'effectue majestueusement": "s'effectue avec fluidité",
-    "majestueusement": "avec élégance",
-    "majestueux": "élégant",
-
-    # ingénieux
-    "ingénieux support": "support",
-    "très ingénieux dispositif": "dispositif",
-    "ingénieux système": "système",
-    "ingénieux": "efficace",
-
-    # prestigieux
-    "prestigieux système": "système",
-    "prestigieux costumes": "costumes",
     "prestigieux": "haut de gamme",
-
-    # divin
-    "confort divin": "excellent confort",
-    "divine dalle": "dalle",
-    "confort oculaire absolument divin": "confort oculaire",
-    "absolument divin": "excellent",
-    "divin": "excellent"
 }
 
-def split_into_sentences(text):
-    text = re.sub(r"<[^>]+>", " ", text)
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
-    text = text.strip()
-    sentences = re.split(r'(?<=[.!?])\s+', text)
-    return [s.strip() for s in sentences if s.strip()]
 
-def get_editorial_text(data):
-    copy_parts = []
+def split_sentences(text: str):
+    clean = re.sub(r"<[^>]+>", " ", text)
+    clean = re.sub(r"<!--.*?-->", "", clean, flags=re.DOTALL).strip()
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if s.strip()]
+
+
+def get_editorial_text(data: dict) -> str:
+    parts = []
     sd = data.get("short_description", {})
     if isinstance(sd, dict):
-        for k in ['teaser', 'brand_line', 'marketing_conclusion', 'slogan_final']:
-            if sd.get(k): copy_parts.append(sd.get(k))
+        for k in ("teaser", "brand_line", "marketing_conclusion", "slogan_final"):
+            if isinstance(sd.get(k), str) and sd[k].strip():
+                parts.append(sd[k])
         for f in sd.get("features", []):
             if isinstance(f, dict):
-                if f.get("feature"): copy_parts.append(f.get("feature"))
-                if f.get("benefice"): copy_parts.append(f.get("benefice"))
-                
+                for k in ("feature", "benefice", "benefit"):
+                    if isinstance(f.get(k), str) and f[k].strip():
+                        parts.append(f[k])
     ld = data.get("long_description", {})
     if isinstance(ld, dict):
-        if ld.get("intro_paragraph"): copy_parts.append(ld.get("intro_paragraph"))
+        if isinstance(ld.get("intro_paragraph"), str):
+            parts.append(ld["intro_paragraph"])
         for s in ld.get("sections", []):
             if isinstance(s, dict):
-                if s.get("h2_title"): copy_parts.append(s.get("h2_title"))
+                if isinstance(s.get("h2_title"), str):
+                    parts.append(s["h2_title"])
                 for p in s.get("paragraphs", []):
-                    if p: copy_parts.append(p)
-    return " ".join(copy_parts)
+                    if isinstance(p, str):
+                        parts.append(p)
+    return " ".join(parts)
 
-def rewrite_text(text):
-    if not isinstance(text, str):
-        return text
-    modified_text = text
+
+def collect_json_files(products_dir: str):
+    p = Path(products_dir)
+    if p.is_file():
+        return [str(p)]
+    if not p.is_dir():
+        return []
+    return sorted(str(fp) for fp in p.rglob("*.json") if fp.is_file() and not fp.name.startswith("hyp_"))
+
+
+def rewrite_text(text: str) -> str:
+    modified = text
     for old_sub, new_sub in SUBSTRING_REPLACEMENTS.items():
-        modified_text = modified_text.replace(old_sub, new_sub)
-        modified_text = modified_text.replace(old_sub.capitalize(), new_sub.capitalize())
-    return modified_text
+        modified = re.sub(rf"\b{re.escape(old_sub)}\b", new_sub, modified, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", modified).strip()
 
-def rewrite_dict(d):
+
+def rewrite_dict(obj) -> int:
     changes = 0
-    if isinstance(d, dict):
-        for k, v in d.items():
-            if isinstance(v, str) and k in [
-                'title_format', 'brand_line', 'marketing_conclusion', 'teaser',
-                'slogan_final', 'feature', 'benefice', 'intro_paragraph',
-                'h2_title', 'box_title'
-            ]:
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(v, str) and k in (
+                "title_format", "brand_line", "marketing_conclusion", "teaser",
+                "slogan_final", "feature", "benefice", "benefit", "intro_paragraph",
+                "h2_title", "box_title",
+            ):
                 new_v = rewrite_text(v)
                 if new_v != v:
-                    d[k] = new_v
+                    obj[k] = new_v
                     changes += 1
-            elif isinstance(v, list) and k == 'paragraphs':
+            elif isinstance(v, list) and k == "paragraphs":
                 for idx, item in enumerate(v):
                     if isinstance(item, str):
                         new_item = rewrite_text(item)
@@ -189,118 +153,115 @@ def rewrite_dict(d):
                             changes += 1
             else:
                 changes += rewrite_dict(v)
-    elif isinstance(d, list):
-        for item in d:
+    elif isinstance(obj, list):
+        for item in obj:
             changes += rewrite_dict(item)
     return changes
 
-def run_detect(args):
-    json_pattern = os.path.join(args.products_dir, "**", "pack-data-*.json")
-    json_files = sorted(glob.glob(json_pattern, recursive=True))
-    
-    compiled_patterns = [
-        (w, re.compile(rf"\b(?:{w})\b", re.IGNORECASE | re.UNICODE)) for w in SEVERE_WORDS
-    ]
-    
-    failing_packs = []
-    
-    for filepath in json_files:
+
+def run_detect(args) -> None:
+    json_files = collect_json_files(args.products_dir)
+    compiled = [(w, re.compile(rf"\b(?:{w})\b", re.IGNORECASE | re.UNICODE)) for w in SEVERE_WORDS]
+    failing = []
+
+    for fp in json_files:
         try:
-            with open(filepath, 'r', encoding='utf-8') as f:
+            if os.path.getsize(fp) > MAX_FILE_BYTES:
+                continue
+            with open(fp, "r", encoding="utf-8") as f:
                 data = json.load(f)
         except Exception:
             continue
-            
-        full_text = get_editorial_text(data)
-        sentences = split_into_sentences(full_text)
-        
-        flagged_sentences = []
+
+        flagged_sents = []
         found_words = set()
-        
-        for sent in sentences:
-            sent_flagged = False
+        for sent in split_sentences(get_editorial_text(data)):
             sent_words = []
-            for word, pattern in compiled_patterns:
-                matches = list(pattern.finditer(sent))
-                if matches:
-                    sent_flagged = True
-                    for m in matches:
-                        found_words.add(m.group(0).lower())
-                        sent_words.append(m.group(0))
-            if sent_flagged:
-                highlighted = sent
+            for _, pat in compiled:
+                for m in pat.finditer(sent):
+                    found_words.add(m.group(0).lower())
+                    sent_words.append(m.group(0))
+            if sent_words:
+                hl = sent
                 for w in set(sent_words):
-                    highlighted = re.sub(rf"\b({w})\b", r"**\1**", highlighted, flags=re.IGNORECASE)
-                flagged_sentences.append(highlighted)
-                
-        if flagged_sentences:
-            failing_packs.append({
-                "file": os.path.relpath(filepath, args.products_dir),
-                "words": sorted(list(found_words)),
-                "sentences": flagged_sentences
-            })
-            
-    # Write output
-    md = []
-    md.append("# Audit des Tournures Hyperboliques par Pack\n")
-    md.append(f"Dossier audité : `{args.products_dir}`\n")
-    md.append(f"**Total de packs affectés** : {len(failing_packs)}/{len(json_files)}\n")
-    md.append("| # | Dossier Pack | Mots Détectés | Exemples de Phrases Concernées |")
-    md.append("|---|--------------|---------------|--------------------------------|")
-    
-    for idx, pack in enumerate(failing_packs, 1):
-        words_str = ", ".join(f"`{w}`" for w in pack["words"])
-        sents_str = "<br>".join(f"- {s}" for s in pack["sentences"][:3])
-        if len(pack["sentences"]) > 3:
-            sents_str += f"<br>*(et {len(pack['sentences']) - 3} autres phrases...)*"
-        folder = os.path.dirname(pack["file"])
-        md.append(f"| {idx} | `{folder}` | {words_str} | {sents_str} |")
-        
-    with open(args.output, 'w', encoding='utf-8') as f:
-        f.write("\n".join(md))
-        
-    print(f"[SUCCESS] Audit terminé. {len(failing_packs)} packs non conformes détectés.")
-    print(f"Rapport écrit dans : {args.output}")
+                    hl = re.sub(rf"\b({re.escape(w)})\b", r"**\1**", hl, flags=re.IGNORECASE)
+                flagged_sents.append(hl)
 
-def run_rewrite(args):
-    json_pattern = os.path.join(args.products_dir, "**", "pack-data-*.json")
-    json_files = sorted(glob.glob(json_pattern, recursive=True))
-    
+        if flagged_sents:
+            failing.append({
+                "file": os.path.relpath(fp, args.products_dir) if os.path.isdir(args.products_dir) else os.path.basename(fp),
+                "words": sorted(found_words),
+                "sentences": flagged_sents,
+            })
+
+    if args.output:
+        lines = [
+            "# Hyperbole Audit Report\n",
+            f"Directory audited: `{args.products_dir}`\n",
+            f"**Flagged files**: {len(failing)}/{len(json_files)}\n",
+            "| # | File | Flagged Terms | Examples |",
+            "|---|------|---------------|----------|",
+        ]
+        for idx, pack in enumerate(failing, 1):
+            w_str = ", ".join(f"`{w}`" for w in pack["words"])
+            s_str = "<br>".join(f"- {s}" for s in pack["sentences"][:3])
+            lines.append(f"| {idx} | `{pack['file']}` | {w_str} | {s_str} |")
+        with open(args.output, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+
+    print(f"[INFO] Audited {len(json_files)} JSON file(s): {len(failing)} flagged with hyperboles.")
+    for pack in failing:
+        print(f"  [FAIL] {pack['file']}: {', '.join(pack['words'])}")
+    if args.output:
+        print(f"[INFO] Report written to: {args.output}")
+    if args.fail_on_detect and failing:
+        sys.exit(1)
+
+
+def run_rewrite(args) -> None:
+    json_files = collect_json_files(args.products_dir)
     modified = 0
-    for filepath in json_files:
+    for fp in json_files:
         try:
-            with open(filepath, 'r', encoding='utf-8') as f:
+            if os.path.getsize(fp) > MAX_FILE_BYTES:
+                continue
+            with open(fp, "r", encoding="utf-8") as f:
                 data = json.load(f)
         except Exception:
             continue
-            
-        changes = rewrite_dict(data)
-        if changes > 0:
+        if rewrite_dict(data) > 0:
+            target = Path(fp)
+            fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=str(target.parent))
             try:
-                with open(filepath, 'w', encoding='utf-8') as f:
-                    json.dump(data, f, indent=4, ensure_ascii=False)
-                modified += 1
-            except Exception as e:
-                print(f"[ERROR] Impossible de sauvegarder {filepath}: {e}")
-                
-    print(f"[SUCCESS] Réécriture terminée. {modified}/{len(json_files)} fichiers JSON mis à jour.")
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2, ensure_ascii=False)
+                os.replace(tmp_name, target)
+            except Exception:
+                if os.path.exists(tmp_name):
+                    os.unlink(tmp_name)
+                raise
+            modified += 1
+    print(f"[OK] Neutralized hyperboles in {modified}/{len(json_files)} JSON file(s).")
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Outil d'assainissement de copywriting My-eStore.")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-    
-    # subcommand detect
-    parser_detect = subparsers.add_parser("detect", help="Détecte les tournures hyperboliques et écrit un rapport.")
-    parser_detect.add_argument("--products-dir", required=True, help="Répertoire contenant les packs de produits.")
-    parser_detect.add_argument("--output", required=True, help="Chemin vers le rapport markdown de sortie.")
-    
-    # subcommand rewrite
-    parser_rewrite = subparsers.add_parser("rewrite", help="Réécrit de façon neutre les JSON sources.")
-    parser_rewrite.add_argument("--products-dir", required=True, help="Répertoire contenant les packs de produits.")
-    
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Hyperbole detection & factual copywriting remediation tool.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_det = sub.add_parser("detect", help="Detect promotional hyperboles across product JSON files.")
+    p_det.add_argument("--products-dir", required=True, help="Directory or JSON file to audit.")
+    p_det.add_argument("--output", default="", help="Optional markdown report output path.")
+    p_det.add_argument("--fail-on-detect", action="store_true", help="Exit with code 1 if any hyperbole is found.")
+
+    p_rew = sub.add_parser("rewrite", help="Replace common hyperboles with neutral factual terms.")
+    p_rew.add_argument("--products-dir", required=True, help="Directory or JSON file to rewrite.")
+
     args = parser.parse_args()
-    
     if args.command == "detect":
         run_detect(args)
-    elif args.command == "rewrite":
+    else:
         run_rewrite(args)
+
+
+if __name__ == "__main__":
+    main()

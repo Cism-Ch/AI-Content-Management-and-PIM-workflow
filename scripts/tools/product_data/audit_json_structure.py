@@ -1,46 +1,76 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-audit_json_structure.py — Audit approfondi de la structure des fichiers JSON parents (V3.4).
+audit_json_structure.py — Structural audit for Parent Product JSON files (V4 standard).
 
-Vérifie la conformité structurelle stricte selon la Charte V3.4 :
-  1. Validité JSON (syntaxe, encodage utf-8)
-  2. Version de schéma ("template_version" == "3.4" ou "schema_version" == "3.4")
-  3. Structure de long_description :
-     - Présence de 'seo', 'h1', 'intro_paragraph', 'sections', 'full_specs', 'cta'
-     - Emplacement de 'full_specs' DANS long_description et positionné immédiatement au-dessus de 'cta'
-     - Qualité de 'full_specs' (sections non vides, pas de placeholders "")
-  4. Conformité du bloc CTA :
-     - top_link: "#"
-     - top_label: "Remonter pour commander"
-     - boutiques_link: "https://my-estore.com/boutiques-officielles/"
-     - boutiques_label: "Nos Boutiques Officielles"
-  5. Structure de short_description :
-     - Présence de 'teaser', 'seo' et bloc de caractéristiques clés
-  6. Conformité WooCommerce CSV :
-     - Attribut 1 = Couleur
-     - Attribut 2 = Stockage
-     - Attribut 3 = RAM
-     - Attribut 4 = Poids (X.XXX kg) ou Processeur (PC)
-     - Attribut 5 = Réseau
-  7. Bloc paired_variants :
-     - Présence à la racine, non vide
-     - Clés obligatoires : color_fr, ram, storage, price, sku_suffix
-     - 0 doublon de sku_suffix
+Validates:
+  1. Valid UTF-8 JSON syntax
+  2. Schema version ("4.0" or "3.4")
+  3. long_description completeness:
+     - h1, intro_paragraph, experience_box (4 items), sections (3 H2 x 2 paragraphs)
+     - full_specs / full_specs_table nested INSIDE long_description and positioned BEFORE cta
+     - Non-empty specifications disclaimer inside footer
+     - CTA block with top_link ("#"), top_label, store_link (or boutiques_link), store_label (or boutiques_label)
+  4. short_description completeness (teaser + features)
+  5. woocommerce_csv attribute ordering and enriched tags (8-14 tags, optional --required-tags)
+  6. paired_variants consistency (no duplicate sku_suffix, color alignment with Attribute 1)
+  7. Zero third-party review/competitor links inside customer-facing descriptions
+
+Usage:
+  python scripts/audit_json_structure.py --dir "product-data/"
+  python scripts/audit_json_structure.py --files "product-data/acme-phone.json"
+  python scripts/audit_json_structure.py --files "product-data/acme-phone.json" --required-tags "AcmeStore,Paris"
 """
 
-import os
-import sys
-import json
-import re
 import argparse
-from typing import Dict, List, Any
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any, Dict, List
+from urllib.parse import urlparse
 
-if sys.platform == "win32":
+MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
+
+
+def _is_safe_http_url(url: str) -> bool:
+    u = str(url or "").strip()
+    if not u or any(ch in u for ch in ('"', "'", "<", ">", " ", "\t", "\r", "\n")):
+        return False
+    if any(ord(ch) < 32 for ch in u):
+        return False
+    try:
+        parsed = urlparse(u)
+    except ValueError:
+        return False
+    return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc) and "." in parsed.netloc
+
+
+def _atomic_write_json(filepath: str, data: Dict[str, Any]) -> None:
+    target = Path(filepath)
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fw:
+            json.dump(data, fw, ensure_ascii=False, indent=2)
+        os.replace(tmp_name, target)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
+
+if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-OFFICIAL_DISCLAIMER_STANDARD = (
+DEFAULT_DISCLAIMER_EN = (
+    "Specifications Disclaimer: Technical specifications and product visuals are provided for informational "
+    "purposes based on official manufacturer documentation. Minor variations may occur depending on production "
+    "batches and regional models. Please verify your selected configuration before completing your order."
+)
+
+DEFAULT_DISCLAIMER_FR = (
     "Avis de non-responsabilité (Spécifications) : Les caractéristiques techniques et les images de l'appareil "
     "sont fournies à titre purement indicatif et proviennent des données officielles des constructeurs et autres sources. "
     "Des variations peuvent survenir selon les lots de fabrication et les régions d'importation. "
@@ -48,416 +78,407 @@ OFFICIAL_DISCLAIMER_STANDARD = (
     "options d'achat avant de valider définitivement votre commande."
 )
 
-def audit_file(filepath: str, fix_disclaimer: bool = False) -> Dict[str, Any]:
-    rel_path = os.path.relpath(filepath)
-    issues = []
-    warnings = []
-    disclaimer_status = "UNKNOWN"
+FORBIDDEN_THIRD_PARTY_DOMAINS = [
+    "gsmarena.com",
+    "lesnumeriques.com",
+    "frandroid.com",
+    "kimovil.com",
+    "versus.com",
+    "nanoreview.net",
+]
 
-    # 1. Validité JSON
+NO_MEMORY_CATEGORIES = [
+    "audio", "wearable", "smartwatch", "watch", "montre",
+    "ecouteur", "earbud", "headphone", "speaker", "enceinte",
+    "accessory", "accessoire", "peripheral", "peripherique",
+    "printer", "imprimante", "appliance",
+]
+
+
+def _has_disclaimer_keyword(text: str) -> bool:
+    low = text.lower()
+    return any(
+        kw in low
+        for kw in [
+            "disclaimer",
+            "non-responsabilité",
+            "non-responsabilite",
+            "indicatif",
+            "informational purposes",
+            "specifications may vary",
+        ]
+    )
+
+
+def audit_file(
+    filepath: str,
+    required_tags: List[str] | None = None,
+    fix_disclaimer: bool = False,
+    min_sections: int = 2,
+    max_sections: int = 6,
+    min_paras: int = 1,
+    max_paras: int = 3,
+    require_cta: bool = False,
+) -> Dict[str, Any]:
+    rel_path = os.path.relpath(filepath)
+    issues: List[str] = []
+    warnings: List[str] = []
+    disclaimer_status = "UNKNOWN"
+    required_tags = required_tags or []
+
+    # 1. JSON syntax & file size guard
     try:
+        if os.path.getsize(filepath) > MAX_FILE_BYTES:
+            raise ValueError(f"File exceeds maximum allowed size ({MAX_FILE_BYTES} bytes).")
         with open(filepath, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except Exception as e:
+    except Exception as exc:
         return {
             "file": rel_path,
             "status": "FATAL",
-            "errors": [f"Erreur de lecture/syntaxe JSON : {e}"],
-            "warnings": []
+            "errors": [f"JSON parse/read error: {exc}"],
+            "warnings": [],
+            "disclaimer_status": "UNKNOWN",
         }
 
-    # 2. Version de Schéma
-    version = data.get("template_version") or data.get("schema_version")
+    # 2. Schema version
+    version = str(data.get("template_version") or data.get("schema_version") or "").strip()
     if not version:
-        issues.append("Version manquante (ni 'template_version' ni 'schema_version' définie)")
-    elif str(version) != "3.4":
-        issues.append(f"Version non conforme : '{version}' (attendu : '3.4')")
+        issues.append("Missing schema version ('template_version' or 'schema_version').")
+    elif version not in ("4.4", "4.3", "4.2", "4.1", "4.0", "3.4"):
+        issues.append(f"Unsupported version '{version}' (expected '4.4', '4.3', '4.2', '4.1', '4.0', or '3.4').")
 
-    # 3. Structure de long_description
+    # 2b. Optional adaptive editorial_formula validation
+    expected_sections: int | None = None
+    expected_paras: int | None = None
+    ef = data.get("generation_metadata", {}).get("editorial_formula")
+    if ef is not None:
+        if not isinstance(ef, dict):
+            issues.append("'generation_metadata.editorial_formula' must be an object.")
+        else:
+            preset = str(ef.get("preset", "")).strip().lower()
+            if preset not in ("compact", "standard", "longform", "custom"):
+                issues.append(f"Invalid editorial_formula.preset '{preset}' (expected compact|standard|longform|custom).")
+            w_min = ef.get("target_words_min")
+            w_max = ef.get("target_words_max")
+            if not isinstance(w_min, int) or not isinstance(w_max, int) or w_min <= 0 or w_min >= w_max:
+                issues.append("editorial_formula requires valid integers 'target_words_min' < 'target_words_max'.")
+            if isinstance(ef.get("sections_count"), int):
+                expected_sections = ef["sections_count"]
+                if not (min_sections <= expected_sections <= max_sections):
+                    issues.append(
+                        f"editorial_formula.sections_count ({expected_sections}) out of allowed range [{min_sections}..{max_sections}]."
+                    )
+            if isinstance(ef.get("paragraphs_per_section"), int):
+                expected_paras = ef["paragraphs_per_section"]
+                if not (min_paras <= expected_paras <= max_paras):
+                    issues.append(
+                        f"editorial_formula.paragraphs_per_section ({expected_paras}) out of allowed range [{min_paras}..{max_paras}]."
+                    )
+
+    # 3. long_description
     long_desc = data.get("long_description")
-    if not long_desc or not isinstance(long_desc, dict):
-        issues.append("Bloc 'long_description' manquant ou invalide")
+    if not isinstance(long_desc, dict):
+        issues.append("Missing or invalid 'long_description' object.")
     else:
-        # H1
         h1 = long_desc.get("h1") or long_desc.get("title")
-        if not h1:
-            issues.append("Titre H1 manquant dans 'long_description'")
-        elif "title" in long_desc and "h1" not in long_desc:
-            warnings.append("Titre H1 sous la clé 'title' au lieu de 'h1'")
+        if not h1 or not isinstance(h1, str) or not h1.strip():
+            issues.append("Missing 'long_description.h1'.")
 
-        # Intro
         intro = long_desc.get("intro_paragraph")
-        if not intro or not isinstance(intro, str) or len(intro.strip()) < 20:
-            issues.append("'intro_paragraph' manquant ou trop court dans 'long_description'")
+        if not isinstance(intro, str) or len(intro.strip()) < 20:
+            issues.append("Missing or too short 'long_description.intro_paragraph'.")
 
-        # Experience box (obligatoire V3.4)
         exp_box = long_desc.get("experience_box")
-        if not exp_box or not isinstance(exp_box, dict):
-            issues.append("Bloc 'experience_box' manquant ou invalide dans 'long_description'")
+        if not isinstance(exp_box, dict):
+            issues.append("Missing or invalid 'long_description.experience_box'.")
         else:
             items = exp_box.get("items", [])
             if not isinstance(items, list) or len(items) != 4:
-                issues.append(f"'experience_box.items' doit contenir exactement 4 éléments ({len(items) if isinstance(items, list) else 0} trouvés)")
+                issues.append(
+                    f"'experience_box.items' must contain exactly 4 items "
+                    f"(found {len(items) if isinstance(items, list) else 0})."
+                )
             else:
-                for idx_item, itm in enumerate(items):
-                    if not isinstance(itm, dict) or not itm.get("feature") or not itm.get("benefice"):
-                        issues.append(f"'experience_box.items[{idx_item}]' incomplet (doit contenir 'feature' et 'benefice' non vides)")
+                for idx, itm in enumerate(items):
+                    benefit = itm.get("benefice") or itm.get("benefit") if isinstance(itm, dict) else None
+                    if not isinstance(itm, dict) or not itm.get("feature") or not benefit:
+                        issues.append(f"'experience_box.items[{idx}]' must have non-empty 'feature' and 'benefice'/'benefit'.")
 
-        # Sections H2 (Standard V3.4 : exactement 3 sections de 2 paragraphes chacune)
         sections = long_desc.get("sections")
-        if not sections or not isinstance(sections, list) or len(sections) == 0:
-            issues.append("Sections H2 manquantes ou vides dans 'long_description'")
+        if not isinstance(sections, list) or not (min_sections <= len(sections) <= max_sections):
+            issues.append(
+                f"'long_description.sections' must contain between {min_sections} and {max_sections} H2 sections "
+                f"(found {len(sections) if isinstance(sections, list) else 0})."
+            )
         else:
-            if len(sections) != 3:
-                issues.append(f"Nombre de sections H2 non conforme : {len(sections)} sections (attendu : exactement 3)")
-            for s_idx, sec in enumerate(sections):
+            if expected_sections is not None and len(sections) != expected_sections:
+                issues.append(
+                    f"Section count mismatch: found {len(sections)} H2 sections, "
+                    f"but editorial_formula.sections_count declares {expected_sections}."
+                )
+            for s_idx, sec in enumerate(sections, 1):
                 if not isinstance(sec, dict):
-                    issues.append(f"Section {s_idx+1} invalide (doit être un objet)")
+                    issues.append(f"Section {s_idx} must be an object.")
                     continue
                 if "title" in sec and "h2_title" not in sec:
-                    issues.append(f"Section {s_idx+1} utilise 'title' au lieu de 'h2_title' (génère un <h2> vide à la compilation HTML !)")
+                    issues.append(f"Section {s_idx} uses 'title' instead of 'h2_title'.")
                 elif not sec.get("h2_title"):
-                    issues.append(f"Section {s_idx+1} champ 'h2_title' manquant ou vide")
-                
+                    issues.append(f"Section {s_idx} missing 'h2_title'.")
                 paras = sec.get("paragraphs")
-                if not paras or not isinstance(paras, list):
-                    issues.append(f"Section {s_idx+1} 'paragraphs' manquant ou invalide")
-                elif len(paras) != 2:
-                    issues.append(f"Section {s_idx+1} doit contenir exactement 2 paragraphes ({len(paras)} trouvés)")
+                if not isinstance(paras, list) or not (min_paras <= len(paras) <= max_paras):
+                    issues.append(
+                        f"Section {s_idx} must contain between {min_paras} and {max_paras} paragraphs "
+                        f"(found {len(paras) if isinstance(paras, list) else 0})."
+                    )
                 else:
-                    for p_idx, p in enumerate(paras):
-                        if not isinstance(p, str) or len(p.strip()) < 20:
-                            issues.append(f"Section {s_idx+1} paragraphe {p_idx+1} manquant ou trop court")
-
-        # full_specs
-        full_specs = long_desc.get("full_specs") or long_desc.get("full_specs_table")
-        if not full_specs:
-            # Vérifier s'il est mal placé à la racine
-            if "full_specs" in data or "full_specs_table" in data:
-                issues.append("Bloc 'full_specs' mal placé à la racine du JSON au lieu d'être dans 'long_description'")
-            else:
-                issues.append("Bloc 'full_specs' introuvable dans 'long_description'")
-        else:
-            # Vérifier l'ordre dans long_description : full_specs doit être avant cta
-            ld_keys = list(long_desc.keys())
-            if "full_specs" in ld_keys and "cta" in ld_keys:
-                if ld_keys.index("full_specs") > ld_keys.index("cta"):
-                    issues.append("Bloc 'full_specs' positionné APRÈS 'cta' (doit être au-dessus)")
-
-            # Vérifier complétude des specs
-            if isinstance(full_specs, dict):
-                empty_sections = [k for k, v in full_specs.items() if not v]
-                if empty_sections:
-                    warnings.append(f"Sections vides dans full_specs : {empty_sections}")
-            elif isinstance(full_specs, list):
-                if len(full_specs) == 0:
-                    issues.append("Tableau full_specs vide")
-
-            # 3b. Vérification effective de l'Avis de non-responsabilité (disclaimer) dans le footer sous le tableau
-            disclaimer_status = "OK"
-            if isinstance(full_specs, dict):
-                footer = full_specs.get("footer")
-                if not footer:
-                    if "disclaimer" in long_desc or "disclaimer" in data:
-                        issues.append("Avis de non-responsabilité (disclaimer) mal placé hors de 'long_description.full_specs.footer'")
-                        disclaimer_status = "MISPLACED"
-                    else:
-                        issues.append("Bloc 'footer' manquant dans 'full_specs' (avis de non-responsabilité absent sous le tableau)")
-                        disclaimer_status = "MISSING"
-                elif not isinstance(footer, dict):
-                    issues.append("Bloc 'footer' dans 'full_specs' invalide (doit être un objet)")
-                    disclaimer_status = "INVALID"
-                else:
-                    disc_val = footer.get("disclaimer")
-                    if disc_val is None:
-                        issues.append("Champ 'disclaimer' (avis de non-responsabilité) manquant dans 'full_specs.footer'")
-                        disclaimer_status = "MISSING"
-                    elif not isinstance(disc_val, str) or not disc_val.strip():
-                        issues.append("Champ 'disclaimer' (avis de non-responsabilité) vide dans 'full_specs.footer'")
-                        disclaimer_status = "EMPTY"
-                    else:
-                        disc_clean = disc_val.strip()
-                        if "Avis de non-responsabilité" not in disc_clean and "Avis de non-responsabilite" not in disc_clean:
-                            issues.append(f"Avis de non-responsabilité non conforme : mention légale obligatoire manquante ('{disc_clean[:50]}...')")
-                            disclaimer_status = "INVALID"
-                        elif disc_clean != OFFICIAL_DISCLAIMER_STANDARD:
-                            warnings.append(f"Avis de non-responsabilité divergent du standard officiel V3.4 (texte : '{disc_clean[:70]}...')")
-                            disclaimer_status = "DIVERGENT"
-                        else:
-                            disclaimer_status = "STANDARD"
-
-            if fix_disclaimer and disclaimer_status in ["MISSING", "MISPLACED", "EMPTY", "DIVERGENT"]:
-                if isinstance(full_specs, dict):
-                    if "footer" not in full_specs or not isinstance(full_specs["footer"], dict):
-                        full_specs["footer"] = {}
-                    full_specs["footer"]["disclaimer"] = OFFICIAL_DISCLAIMER_STANDARD
-                    # Assurer la présence des sources dans footer si disponibles
-                    if "sources" not in full_specs["footer"] or not full_specs["footer"]["sources"]:
-                        sources_candidates = (
-                            data.get("sourcing", {}).get("specs_sources")
-                            or data.get("model_numbers", {}).get("verification_sources")
-                            or data.get("sources")
-                            or long_desc.get("sources")
+                    if expected_paras is not None and len(paras) != expected_paras:
+                        issues.append(
+                            f"Section {s_idx} has {len(paras)} paragraph(s), "
+                            f"but editorial_formula.paragraphs_per_section declares {expected_paras}."
                         )
-                        if sources_candidates:
-                            full_specs["footer"]["sources"] = sources_candidates
-                    if "disclaimer" in long_desc:
-                        del long_desc["disclaimer"]
-                    if "disclaimer" in data:
-                        del data["disclaimer"]
-                    if "sources" in long_desc:
-                        del long_desc["sources"]
-                    with open(filepath, "w", encoding="utf-8") as fw:
-                        json.dump(data, fw, ensure_ascii=False, indent=4)
-                    disclaimer_status = "STANDARD (FIXED)"
-                    # Nettoyer les issues/warnings corrigés
-                    issues = [e for e in issues if "disclaimer" not in e.lower() and "non-responsabilité" not in e.lower() and "footer" not in e.lower()]
-                    warnings = [w for w in warnings if "disclaimer" not in w.lower() and "non-responsabilité" not in w.lower()]
+                    for p_idx, para in enumerate(paras, 1):
+                        if not isinstance(para, str) or len(para.strip()) < 20:
+                            issues.append(f"Section {s_idx} paragraph {p_idx} is missing or too short.")
 
-        # CTA
-        cta = long_desc.get("cta") or data.get("cta")
-        if not cta or not isinstance(cta, dict):
-            issues.append("Bloc 'cta' manquant ou invalide")
+        # full_specs / full_specs_table must be inside long_description and BEFORE cta
+        has_specs = bool(long_desc.get("full_specs") or long_desc.get("full_specs_table"))
+        if not has_specs:
+            if "full_specs" in data or "full_specs_table" in data:
+                issues.append("'full_specs' placed at root instead of inside 'long_description'.")
+            else:
+                issues.append("Missing 'full_specs' / 'full_specs_table' inside 'long_description'.")
         else:
-            top_link = cta.get("top_link")
-            top_label = cta.get("top_label", "")
-            boutiques_link = cta.get("boutiques_link")
-            boutiques_label = cta.get("boutiques_label", "")
+            ld_keys = list(long_desc.keys())
+            specs_key = "full_specs" if "full_specs" in ld_keys else "full_specs_table"
+            if "cta" in ld_keys and ld_keys.index(specs_key) > ld_keys.index("cta"):
+                issues.append(f"'{specs_key}' must be positioned BEFORE 'cta' in 'long_description'.")
+
+            fs = long_desc.get("full_specs")
+            if isinstance(fs, dict):
+                footer = fs.get("footer")
+                if not isinstance(footer, dict) or not str(footer.get("disclaimer", "")).strip():
+                    disclaimer_status = "MISSING"
+                    if fix_disclaimer:
+                        lang = str(data.get("generation_metadata", {}).get("language", "en")).lower()
+                        fs.setdefault("footer", {})["disclaimer"] = (
+                            DEFAULT_DISCLAIMER_FR if lang.startswith("fr") else DEFAULT_DISCLAIMER_EN
+                        )
+                        _atomic_write_json(filepath, data)
+                        disclaimer_status = "FIXED"
+                    else:
+                        issues.append("Missing non-empty 'disclaimer' in 'long_description.full_specs.footer'.")
+                else:
+                    disc_val = str(footer.get("disclaimer", "")).strip()
+                    if _has_disclaimer_keyword(disc_val):
+                        disclaimer_status = "OK"
+                    else:
+                        disclaimer_status = "INVALID"
+                        issues.append("Disclaimer text in 'full_specs.footer' does not include a standard specification notice.")
+
+        # Optional CTA block (validated if present or if --require-cta is set)
+        cta = long_desc.get("cta")
+        if cta is None:
+            if require_cta:
+                issues.append("Missing 'long_description.cta' object (--require-cta enabled).")
+        elif not isinstance(cta, dict):
+            issues.append("Invalid 'long_description.cta' object (must be a dict).")
+        else:
+            top_link = str(cta.get("top_link", "")).strip()
+            top_label = str(cta.get("top_label", "")).strip()
+            store_link = str(cta.get("store_link") or cta.get("boutiques_link") or "").strip()
+            store_label = str(cta.get("store_label") or cta.get("boutiques_label") or "").strip()
 
             if top_link != "#":
-                issues.append(f"CTA top_link non conforme : '{top_link}' (attendu : '#')")
-            if top_label != "Remonter pour commander":
-                issues.append(f"CTA top_label non conforme : '{top_label}' (attendu : 'Remonter pour commander')")
-            if "boutiques-officielles" not in str(boutiques_link):
-                issues.append(f"CTA boutiques_link non conforme : '{boutiques_link}'")
-            if boutiques_label != "Nos Boutiques Officielles":
-                issues.append(f"CTA boutiques_label non conforme : '{boutiques_label}' (attendu : 'Nos Boutiques Officielles')")
+                issues.append(f"CTA 'top_link' must be '#' (found '{top_link}').")
+            if not top_label:
+                issues.append("CTA 'top_label' must not be empty.")
+            if not store_link or (not _is_safe_http_url(store_link) and not re.fullmatch(r"\{\{[A-Z0-9_]+\}\}", store_link)):
+                issues.append(f"CTA 'store_link'/'boutiques_link' must be a valid safe http(s) URL (found '{store_link}').")
+            if not store_label:
+                issues.append("CTA 'store_label'/'boutiques_label' must not be empty.")
 
-    # 4. Structure de short_description
+    # 4. short_description
     short_desc = data.get("short_description")
-    if not short_desc or not isinstance(short_desc, dict):
-        issues.append("Bloc 'short_description' manquant ou invalide")
+    if not isinstance(short_desc, dict):
+        issues.append("Missing or invalid 'short_description' object.")
     else:
-        if not short_desc.get("teaser"):
-            warnings.append("Champ 'teaser' manquant dans short_description")
-        features = short_desc.get("top_features_detailed") or short_desc.get("features") or short_desc.get("key_points")
-        if not features:
-            warnings.append("Points clés/features manquants dans short_description")
+        if not short_desc.get("teaser") and not short_desc.get("synthesis_paragraph"):
+            warnings.append("Missing 'teaser' in 'short_description'.")
+        feats = short_desc.get("features") or short_desc.get("top_features_detailed") or []
+        if not isinstance(feats, list) or len(feats) < 3:
+            warnings.append("Expected 3-4 features in 'short_description.features'.")
 
-    # 5. Conformité woocommerce_csv
+    # 5. woocommerce_csv
     woo = data.get("woocommerce_csv")
-    if not woo or not isinstance(woo, dict):
-        issues.append("Bloc 'woocommerce_csv' manquant ou invalide")
+    prod_ident = data.get("product_identity", {})
+    cat_blob = " ".join(
+        str(x).lower()
+        for x in [
+            data.get("product_type", ""),
+            data.get("template_group", ""),
+            prod_ident.get("category", ""),
+            prod_ident.get("sub_category", ""),
+        ]
+    )
+    skip_memory_attrs = any(tok in cat_blob for tok in NO_MEMORY_CATEGORIES)
+
+    if not isinstance(woo, dict):
+        issues.append("Missing or invalid 'woocommerce_csv' object.")
     else:
-        # Détection des produits sans RAM / Stockage déclinable (audio, montres, enceintes, accessoires)
-        prod_ident = data.get("product_identity", {})
-        cat = str(prod_ident.get("category", "")).lower()
-        sub_cat = str(prod_ident.get("sub_category", "")).lower()
-        brand = str(prod_ident.get("brand", "")).lower()
-        p_line = str(prod_ident.get("product_line", "")).lower()
-        is_audio_or_wearable = any(
-            k in cat or k in sub_cat or k in p_line
-            for k in ["audio", "wearable", "smartwatch", "watch", "montre", "ecouteur", "earbud", "speaker", "enceinte", "accessoire", "accessory"]
-        ) or brand in ["hifuture"]
+        a1 = woo.get("Attribute 1 name", "")
+        a2 = woo.get("Attribute 2 name", "")
+        a3 = woo.get("Attribute 3 name", "")
+        a4 = woo.get("Attribute 4 name", "")
+        a5 = woo.get("Attribute 5 name", "")
 
-        # Ordre des attributs
-        a1_name = woo.get("Attribute 1 name", "")
-        a2_name = woo.get("Attribute 2 name", "")
-        a3_name = woo.get("Attribute 3 name", "")
-        a4_name = woo.get("Attribute 4 name", "")
-        a5_name = woo.get("Attribute 5 name", "")
+        if a1 not in ("Color", "Couleur"):
+            issues.append(f"Attribute 1 name must be 'Color' or 'Couleur' (found '{a1}').")
 
-        if a1_name not in ["Couleur", "Color"]:
-            issues.append(f"Attribute 1 name invalide : '{a1_name}' (attendu : 'Couleur')")
-
-        if is_audio_or_wearable:
-            # Pour audio / montres : Stockage et RAM sont facultatifs
-            if a2_name and a2_name not in ["Stockage", "Storage"]:
-                issues.append(f"Attribute 2 name invalide : '{a2_name}' (attendu : 'Stockage' ou vide)")
-            if a3_name and a3_name not in ["RAM"]:
-                issues.append(f"Attribute 3 name invalide : '{a3_name}' (attendu : 'RAM' ou vide)")
+        if not skip_memory_attrs:
+            if a2 not in ("Storage", "Stockage"):
+                issues.append(f"Attribute 2 name must be 'Storage' or 'Stockage' (found '{a2}').")
+            if a3 != "RAM":
+                issues.append(f"Attribute 3 name must be 'RAM' (found '{a3}').")
         else:
-            # Produits avec configurations mémoires (Smartphones, Tablettes, PC...)
-            if a2_name not in ["Stockage", "Storage"]:
-                issues.append(f"Attribute 2 name invalide : '{a2_name}' (attendu : 'Stockage')")
-            if a3_name not in ["RAM"]:
-                issues.append(f"Attribute 3 name invalide : '{a3_name}' (attendu : 'RAM')")
+            if a2 and a2 not in ("Storage", "Stockage"):
+                issues.append(f"Attribute 2 name invalid: '{a2}'.")
+            if a3 and a3 != "RAM":
+                issues.append(f"Attribute 3 name invalid: '{a3}'.")
 
-        # Attribut 4 (Poids/Processeur) : optionnel si la marque ne le requiert pas (ex: Samsung)
-        if a4_name and a4_name not in ["Poids", "Processeur", "Weight", "Processor"]:
-            issues.append(f"Attribute 4 name invalide : '{a4_name}' (attendu : 'Poids' ou 'Processeur')")
-        if a5_name and a5_name not in ["Réseau", "Network"]:
-            issues.append(f"Attribute 5 name invalide : '{a5_name}' (attendu : 'Réseau')")
+        if a4 and a4 not in ("Weight", "Poids", "Processor", "Processeur"):
+            issues.append(f"Attribute 4 name must be 'Weight'/'Poids' or 'Processor'/'Processeur' (found '{a4}').")
+        if a5 and a5 not in ("Network", "Réseau"):
+            issues.append(f"Attribute 5 name must be 'Network' or 'Réseau' (found '{a5}').")
 
-        # Format du poids si renseigné
-        if a4_name in ["Poids", "Weight"]:
+        if a4 in ("Weight", "Poids"):
             w_val = str(woo.get("Attribute 4 value(s)", "")).strip()
-            if w_val and not re.search(r'^\d+(\.\d+)?\s*kg$', w_val, re.IGNORECASE):
-                warnings.append(f"Poids non normé : '{w_val}' (attendu format 'X.XXX kg')")
+            if w_val.lower() in ("n/a", "na", "tbd", "todo", "null", "none"):
+                warnings.append(f"Placeholder weight '{w_val}' in Attribute 4 — omit Attribute 4 when weight is unavailable.")
 
-        # Contrôle qualitatif des Tags WooCommerce (Standard V3.4 : 8 à 14 tags enrichis)
         tags_val = str(woo.get("Tags", "")).strip()
         if not tags_val:
-            issues.append("Champ 'Tags' manquant ou vide dans woocommerce_csv")
+            issues.append("Missing or empty 'woocommerce_csv.Tags'.")
         else:
             tags_list = [t.strip() for t in tags_val.split(",") if t.strip()]
             if len(tags_list) < 8:
-                warnings.append(f"Tags trop restreints : {len(tags_list)} tags trouvés (minimum recommandé : 8 à 14 tags enrichis)")
-            if not any("abidjan" == t.lower() for t in tags_list):
-                warnings.append("Tag local obligatoire manquant dans 'Tags' : 'Abidjan'")
-            if not any("My-eStore" == t.lower() for t in tags_list):
-                warnings.append("Tag enseigne obligatoire manquant dans 'Tags' : 'My-eStore'")
+                warnings.append(f"Only {len(tags_list)} tags found (recommended: 10-14 enriched tags).")
+            elif len(tags_list) > 14:
+                warnings.append(f"{len(tags_list)} tags found (recommended maximum: 14).")
+            tags_lower = {t.lower() for t in tags_list}
+            for req in required_tags:
+                if req.lower() not in tags_lower:
+                    issues.append(f"Missing required tag '{req}' in 'woocommerce_csv.Tags'.")
 
-    # 6. Bloc paired_variants
+    # 6. paired_variants
     pv_list = data.get("paired_variants")
     if pv_list is None:
-        if not is_audio_or_wearable:
-            warnings.append("Bloc 'paired_variants' absent à la racine")
+        if not skip_memory_attrs:
+            warnings.append("Root 'paired_variants' array missing (recommended to prevent blind Cartesian expansion).")
     elif not isinstance(pv_list, list) or len(pv_list) == 0:
-        if not is_audio_or_wearable:
-            warnings.append("Bloc 'paired_variants' vide")
+        if not skip_memory_attrs:
+            warnings.append("'paired_variants' is empty.")
     else:
-        skus_seen = set()
+        seen_suffixes = set()
         for idx, pv in enumerate(pv_list):
             if not isinstance(pv, dict):
-                issues.append(f"paired_variants[{idx}] n'est pas un objet")
+                issues.append(f"paired_variants[{idx}] must be an object.")
                 continue
-            # Couleur obligatoire (color_fr ou color)
-            if not (pv.get("color_fr") or pv.get("color")):
-                issues.append(f"paired_variants[{idx}] couleur manquante (ni 'color_fr' ni 'color')")
-            # sku_suffix est optionnel (généré dynamiquement par le script de compilation s'il est absent)
-            suf = pv.get("sku_suffix", "")
+            color_val = pv.get("color") or pv.get("color_fr") or pv.get("color_en")
+            if not color_val:
+                issues.append(f"paired_variants[{idx}] missing 'color' (or 'color_fr').")
+            suf = str(pv.get("sku_suffix", "")).strip()
             if suf:
-                if suf in skus_seen:
-                    issues.append(f"Doublon de sku_suffix dans paired_variants : '{suf}'")
-                skus_seen.add(suf)
+                if suf in seen_suffixes:
+                    issues.append(f"Duplicate 'sku_suffix' in paired_variants: '{suf}'.")
+                seen_suffixes.add(suf)
 
-    # 7. Présence de liens concurrents interdits (GSMarena etc.) dans les descriptions
-    dump_str = json.dumps(data, ensure_ascii=False)
-    forbidden_urls = ["gsmarena.com", "lesnumeriques.com", "frandroid.com", "kimovil.com", "versus.com"]
-    for fu in forbidden_urls:
-        if fu in dump_str:
-            # Vérifier si c'est dans sources / generation_metadata ou dans les descriptions
-            if "long_description" in data and fu in json.dumps(data["long_description"], ensure_ascii=False):
-                issues.append(f"Lien concurrent interdit détecté dans long_description : '{fu}'")
-            elif "short_description" in data and fu in json.dumps(data["short_description"], ensure_ascii=False):
-                issues.append(f"Lien concurrent interdit détecté dans short_description : '{fu}'")
-            else:
-                warnings.append(f"Lien tiers de sourcing détecté dans les métadonnées : '{fu}'")
+    # 7. Zero competitor/review links inside customer-facing descriptions
+    for block_name in ("long_description", "short_description"):
+        if block_name in data:
+            serialized = json.dumps(data[block_name], ensure_ascii=False).lower()
+            for domain in FORBIDDEN_THIRD_PARTY_DOMAINS:
+                if domain in serialized:
+                    issues.append(f"Forbidden third-party link '{domain}' detected in '{block_name}'.")
 
-    status = "PASS" if len(issues) == 0 else "FAIL"
     return {
         "file": rel_path,
-        "status": status,
+        "status": "PASS" if not issues else "FAIL",
         "errors": issues,
         "warnings": warnings,
-        "disclaimer_status": disclaimer_status
-    }
-
-def audit_file_list(file_list: List[str], verbose: bool = True, fix_disclaimer: bool = False) -> Dict[str, Any]:
-    """Exécute l'audit de structure sur une liste de fichiers JSON et retourne le bilan."""
-    pass_count = 0
-    fail_count = 0
-    results = []
-
-    if verbose:
-        print("======================================================================")
-        print(f"  AUDIT DES STRUCTURES JSON PARENTS (V3.4) : {len(file_list)} fichiers")
-        print("======================================================================\n")
-
-    for idx, fp in enumerate(file_list, 1):
-        res = audit_file(fp, fix_disclaimer=fix_disclaimer)
-        results.append(res)
-        if res["status"] == "PASS":
-            pass_count += 1
-            if verbose:
-                warn_str = f" ({len(res['warnings'])} warnings)" if res["warnings"] else ""
-                print(f"[{idx:03d}/{len(file_list)}] 🟢 [PASS] {res['file']}{warn_str}")
-        else:
-            fail_count += 1
-            if verbose:
-                print(f"[{idx:03d}/{len(file_list)}] 🔴 [FAIL] {res['file']}")
-                for err in res["errors"]:
-                    print(f"      ✗ {err}")
-                for wrn in res["warnings"]:
-                    print(f"      ⚠ {wrn}")
-
-    disc_std = sum(1 for r in results if "STANDARD" in r.get("disclaimer_status", ""))
-    disc_div = sum(1 for r in results if r.get("disclaimer_status") == "DIVERGENT")
-    disc_mis = sum(1 for r in results if r.get("disclaimer_status") in ["MISSING", "MISPLACED", "EMPTY", "INVALID"])
-
-    if verbose:
-        print("\n" + "=" * 70)
-        print("  BILAN GLOBAL DE L'AUDIT DE STRUCTURE JSON")
-        print(f"  Total audité : {len(file_list)}")
-        print(f"  🟢 Conformes [PASS] : {pass_count}")
-        print(f"  🔴 Malformés [FAIL] : {fail_count}")
-        print("-" * 70)
-        print("  Avis de non-responsabilité (Footer sous tableau specs) :")
-        print(f"    🟢 Conformes standard V3.4 : {disc_std}")
-        if disc_div > 0:
-            print(f"    ⚠ Textes divergents        : {disc_div}")
-        if disc_mis > 0:
-            print(f"    🔴 Manquants / Mal placés   : {disc_mis}")
-        print("=" * 70 + "\n")
-
-        if fail_count > 0:
-            error_summary = {}
-            for r in results:
-                for e in r["errors"]:
-                    error_summary[e] = error_summary.get(e, 0) + 1
-            print("  Top des malformations détectées :")
-            for err, count in sorted(error_summary.items(), key=lambda x: x[1], reverse=True):
-                print(f"    - [{count} fichiers] {err}")
-            print()
-
-    return {
-        "total": len(file_list),
-        "pass_count": pass_count,
-        "fail_count": fail_count,
-        "disclaimer_stats": {
-            "standard": disc_std,
-            "divergent": disc_div,
-            "missing": disc_mis
-        },
-        "results": results,
-        "success": fail_count == 0
+        "disclaimer_status": disclaimer_status,
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Audit approfondi des structures JSON parents V3.4")
-    parser.add_argument("--dir", default="product-data", help="Dossier à auditer (défaut: product-data)")
-    parser.add_argument("--brand", default="", help="Filtrer par marque (ex: samsung, zte, blackview)")
-    parser.add_argument("--files", nargs="+", help="Liste explicite de fichiers JSON à auditer")
-    parser.add_argument("--fix-disclaimer", action="store_true", help="Corrige automatiquement les avis de non-responsabilité manquants ou divergents avec le texte officiel V3.4")
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Structural QA audit for V4 Parent Product JSON files.")
+    parser.add_argument("--dir", default="", help="Directory to audit recursively.")
+    parser.add_argument("--files", nargs="+", help="Explicit list of JSON files to audit.")
+    parser.add_argument("--required-tags", default="", help="Comma-separated list of mandatory WooCommerce tags.")
+    parser.add_argument("--min-sections", type=int, default=2, help="Minimum allowed H2 sections (default: 2).")
+    parser.add_argument("--max-sections", type=int, default=6, help="Maximum allowed H2 sections (default: 6).")
+    parser.add_argument("--min-paras", type=int, default=1, help="Minimum paragraphs per section (default: 1).")
+    parser.add_argument("--max-paras", type=int, default=3, help="Maximum paragraphs per section (default: 3).")
+    parser.add_argument("--require-cta", action="store_true", help="Require 'long_description.cta' block (optional by default).")
+    parser.add_argument("--fix-disclaimer", action="store_true", help="Auto-insert default disclaimer if missing.")
     args = parser.parse_args()
 
-    all_files = []
+    req_tags = [t.strip() for t in args.required_tags.split(",") if t.strip()]
+    targets: List[str] = []
+
     if args.files:
-        all_files = [f for f in args.files if os.path.exists(f)]
-    else:
-        search_dir = args.dir
-        if args.brand:
-            search_dir = os.path.join(args.dir, args.brand)
-
-        if not os.path.exists(search_dir):
-            print(f"❌ Dossier introuvable : {search_dir}")
+        targets = [f for f in args.files if os.path.isfile(f)]
+    elif args.dir:
+        if not os.path.isdir(args.dir):
+            print(f"[ERROR] Directory not found: {args.dir}")
             sys.exit(1)
-
-        for root, dirs, files in os.walk(search_dir):
-            for f in files:
+        for root, _, files in os.walk(args.dir):
+            for f in sorted(files):
                 if f.endswith(".json") and not f.startswith("hyp_"):
-                    all_files.append(os.path.join(root, f))
-
-    all_files.sort()
-    if not all_files:
-        print("❌ Aucun fichier JSON trouvé pour l'audit.")
+                    targets.append(os.path.join(root, f))
+    else:
+        print("[ERROR] Provide --dir or --files.")
         sys.exit(1)
 
-    outcome = audit_file_list(all_files, verbose=True, fix_disclaimer=args.fix_disclaimer)
-    if not outcome["success"]:
+    if not targets:
+        print("[ERROR] No JSON files found to audit.")
         sys.exit(1)
+
+    print("=" * 70)
+    print(f"  JSON STRUCTURE AUDIT (V4) — {len(targets)} file(s)")
+    print("=" * 70)
+
+    pass_count = 0
+    fail_count = 0
+    for idx, fp in enumerate(targets, 1):
+        res = audit_file(
+            fp,
+            required_tags=req_tags,
+            fix_disclaimer=args.fix_disclaimer,
+            min_sections=args.min_sections,
+            max_sections=args.max_sections,
+            min_paras=args.min_paras,
+            max_paras=args.max_paras,
+            require_cta=args.require_cta,
+        )
+        if res["status"] == "PASS":
+            pass_count += 1
+            warn_s = f" ({len(res['warnings'])} warning(s))" if res["warnings"] else ""
+            print(f"[{idx:03d}/{len(targets)}] [PASS] {res['file']}{warn_s}")
+            for w in res["warnings"]:
+                print(f"      [WARN] {w}")
+        else:
+            fail_count += 1
+            print(f"[{idx:03d}/{len(targets)}] [FAIL] {res['file']}")
+            for e in res["errors"]:
+                print(f"      [ERR]  {e}")
+            for w in res["warnings"]:
+                print(f"      [WARN] {w}")
+
+    print("-" * 70)
+    print(f"  TOTAL: {len(targets)} | PASS: {pass_count} | FAIL: {fail_count}")
+    print("=" * 70)
+    sys.exit(0 if fail_count == 0 else 1)
 
 
 if __name__ == "__main__":

@@ -1,81 +1,35 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """
-Script d'audit batch AIOSEO & 3 Personas (V3.4) pour My-eStore
-Permet d'auditer dynamiquement un dossier complet ou une liste de fichiers JSON parents.
+audit_batch_aioseo.py — Batch runner for audit_aioseo_sentences.py.
 
 Usage:
-  python scripts/tools/data_processing/audit_batch_aioseo.py --dir product-data/hifuture
-  python scripts/tools/data_processing/audit_batch_aioseo.py --files product-data/hifuture/hifuture-aurora.json product-data/hifuture/hifuture-active.json
+  python scripts/audit_batch_aioseo.py --dir "product-data/"
+  python scripts/audit_batch_aioseo.py --files "product-data/a.json" "product-data/b.json"
 """
 
-import os
-import sys
 import argparse
+import os
 import subprocess
+import sys
+from pathlib import Path
 
-if sys.platform == "win32":
+if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-def run_batch_audit(file_list):
-    print("======================================================================")
-    print("  AUDIT QA BATCH AIOSEO & 3 PERSONAS (V3.4)")
-    print("======================================================================\n")
+AUDITOR_SCRIPT = Path(__file__).resolve().with_name("audit_aioseo_sentences.py")
 
-    passed_count = 0
-    failed_count = 0
-    summary_results = []
 
-    for idx, filepath in enumerate(file_list, 1):
-        if not os.path.exists(filepath):
-            print(f"[{idx:02d}/{len(file_list)}] ❌ FICHIER INTROUVABLE : {filepath}")
-            failed_count += 1
-            continue
-
-        cmd = f'python scripts/tools/data_processing/audit_aioseo_sentences.py "{filepath}"'
-        res = subprocess.run(cmd, shell=True, capture_output=True, text=True, encoding="utf-8", errors="ignore")
-        
-        output = res.stdout
-        is_pass = "[OK]" in output and "[FAIL]" not in output and res.returncode == 0
-        
-        filename = os.path.basename(filepath)
-        if is_pass:
-            passed_count += 1
-            status = "[PASS]"
-        else:
-            failed_count += 1
-            status = "[FAIL]"
-
-        summary_results.append((filename, status, output))
-        print(f"--- [{idx:02d}/{len(file_list)}] {filename:<30} | {status} ---")
-        print(output.strip())
-        print("-" * 70 + "\n")
-
-    print("======================================================================")
-    print("  RESUME FINAL DE L'AUDIT BATCH")
-    print(f"  Total fichiers audites : {len(file_list)}")
-    print(f"  [PASS] Succes        : {passed_count}")
-    print(f"  [FAIL] Echecs        : {failed_count}")
-    if failed_count > 0:
-        print("\n  ❌ DÉTAIL DES FICHIERS EN ÉCHEC ET MOTIFS :")
-        for fn, st, out in summary_results:
-            if st == "[FAIL]":
-                diag_lines = [line.strip() for line in out.splitlines() if "👉" in line or "[FAIL]" in line]
-                print(f"    - {fn} :")
-                if diag_lines:
-                    for dl in diag_lines:
-                        print(f"        {dl}")
-                else:
-                    print("        Vérifier les critères AIOSEO détaillés ci-dessus.")
-    print("======================================================================\n")
-
-    return failed_count == 0
-
-def main():
-    parser = argparse.ArgumentParser(description="Audit Batch AIOSEO & 3 Personas V3.4")
-    parser.add_argument("--dir", help="Dossier contenant les fichiers JSON parents (ex: product-data/hifuture)")
-    parser.add_argument("--files", nargs="+", help="Liste de fichiers JSON spécifiques à auditer")
-    parser.add_argument("--file", help="Fichier JSON unique à auditer")
-    
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Batch AIOSEO & 3-Persona QA Audit (V4).")
+    parser.add_argument("--dir", help="Directory containing Parent Product JSON files.")
+    parser.add_argument("--files", nargs="+", help="Explicit list of JSON files.")
+    parser.add_argument("--file", default="", help="Single JSON file (legacy compatibility).")
+    parser.add_argument("--lang", choices=["auto", "en", "fr"], default="auto", help="Language mode (default: auto).")
+    parser.add_argument("--max-long-pct", type=float, default=0.0, help="Max % of sentences > 20 words (default: 0.0).")
+    parser.add_argument("--min-words", type=int, default=None, help="Override minimum editorial word count.")
+    parser.add_argument("--max-words", type=int, default=None, help="Override maximum editorial word count.")
     args = parser.parse_args()
 
     file_list = []
@@ -84,30 +38,54 @@ def main():
     elif args.files:
         file_list = args.files
     elif args.dir:
-        if os.path.exists(args.dir):
-            file_list = []
-            for root, dirs, files in os.walk(args.dir):
-                for f in files:
-                    if f.endswith(".json"):
-                        file_list.append(os.path.join(root, f))
-            file_list.sort()
-        else:
-            print(f"❌ Dossier introuvable : {args.dir}")
+        if not os.path.isdir(args.dir):
+            print(f"[ERROR] Directory not found: {args.dir}")
             sys.exit(1)
+        for root, _, files in os.walk(args.dir):
+            for f in sorted(files):
+                if f.endswith(".json") and not f.startswith("hyp_"):
+                    file_list.append(os.path.join(root, f))
     else:
-        # Default fallback to hifuture folder
-        default_dir = os.path.join("product-data", "hifuture")
-        if os.path.exists(default_dir):
-            file_list = [os.path.join(default_dir, f) for f in os.listdir(default_dir) if f.endswith(".json")]
-            file_list.sort()
+        print("[ERROR] Provide --dir or --files.")
+        sys.exit(1)
 
     if not file_list:
-        print("❌ Aucun fichier JSON à auditer.")
+        print("[ERROR] No JSON files found to audit.")
         sys.exit(1)
 
-    success = run_batch_audit(file_list)
-    if not success:
-        sys.exit(1)
+    passed = 0
+    failed = 0
+    for idx, fp in enumerate(file_list, 1):
+        cmd = [
+            sys.executable,
+            str(AUDITOR_SCRIPT),
+            "--lang",
+            args.lang,
+            "--max-long-pct",
+            str(args.max_long_pct),
+        ]
+        if args.min_words is not None:
+            cmd.extend(["--min-words", str(args.min_words)])
+        if args.max_words is not None:
+            cmd.extend(["--max-words", str(args.max_words)])
+        cmd.extend(["--", fp])
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        status = "PASS" if res.returncode == 0 else "FAIL"
+        if res.returncode == 0:
+            passed += 1
+        else:
+            failed += 1
+        print(f"--- [{idx:02d}/{len(file_list)}] {os.path.basename(fp)} | [{status}] ---")
+        if res.stdout.strip():
+            print(res.stdout.strip())
+        if res.stderr.strip():
+            print(res.stderr.strip())
+
+    print("=" * 70)
+    print(f"  BATCH AIOSEO SUMMARY: Total={len(file_list)} | PASS={passed} | FAIL={failed}")
+    print("=" * 70)
+    sys.exit(0 if failed == 0 else 1)
+
 
 if __name__ == "__main__":
     main()

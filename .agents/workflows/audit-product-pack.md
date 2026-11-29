@@ -1,12 +1,10 @@
 ---
-description: "Workflow Agent QA (Checker). Réalise un audit qualité strict des fiches JSON parents ou variantes et exécute les scripts de validation Python."
+description: "Workflow Agent QA (Checker V4.4). Réalise un audit qualité et sécurité strict des fiches JSON parents et des rendus HTML compilés."
 ---
 
-# 🕵️ Workflow Assurance Qualité (`/audit-product-pack`)
+# 🕵️ Workflow Assurance Qualité (V4.4 — `/audit-product-pack`)
 
-Ce workflow définit le comportement de l'Agent QA. Son rôle est d'agir comme un **inspecteur intransigeant** (Checker) qui vérifie le travail des agents rédacteurs (Makers). 
-
-> **💡 NORME V3.4 (Parent-First)** : L'audit QA doit prioritairement s'exécuter sur les **JSON Parents** (dossier `product-data/`) AVANT la duplication vers les dossiers de variantes physiques (`products/`).
+Ce workflow définit le rôle d'inspecteur intransigeant (**Checker**) chargé de valider les **JSON Parents** (`product-data/`) avant toute compilation HTML ou export CSV, puis de contrôler la conformité et la sécurité du HTML compilé.
 
 ---
 
@@ -14,42 +12,47 @@ Ce workflow définit le comportement de l'Agent QA. Son rôle est d'agir comme u
 ```
 /audit-product-pack [Chemin_du_fichier_JSON_ou_Dossier]
 ```
-*(Ex: `/audit-product-pack product-data/blackview/blackview-a53-pro.json`)*
 
 ---
 
-## 🎯 Processus d'Audit (4 Étapes)
+## 🎯 Processus d'Audit (4 Étapes V4.4)
 
-### Étape 1 : Vérification Éditoriale et SEO (JSON Parent)
-1. Lire le `pack-data-[model].json` du modèle parent dans `product-data/`.
-2. Appliquer rigoureusement la checklist du skill `content-quality-validator` :
-   - **Formule Meta Title Top Specs** : `Acheter [MARQUE] [MODÈLE] ([RAM]/[ROM]) à Abidjan | My-eStore` (short) et `[MARQUE] [MODÈLE] [ROM] : [Top Spec 1] & [Top Spec 2] | My-eStore` (long). Interdiction formelle du titre générique *"Fiche Technique et Spécifications"*.
-   - **Taux de Mots de Transition (AIOSEO)** : Strictement **> 30% et < 50%** (cible optimale 36.5%, soit 15 phrases sur 41).
-   - **Orthographe Enseigne** : Écriture exacte **`My-eStore`** (en un mot, sans espace).
-   - **Présence LSI** : Minimum 10 mots-clés LSI transactionnels.
-   - **Confirmation Obligatoire des Déclinaisons (`paired_variants`) [GATE BLOQUANT]** : Le Gate QA doit impérativement confirmer la présence, la validité et la conformité matérielle du bloc `paired_variants` au niveau racine du JSON parent. Vérifier qu'aucune variation fantôme n'est possible, que chaque SKU suffix est unique, et que les valeurs d'attributs WooCommerce (`Attribute 1, 2, 3`) sont strictement synchronisées avec cette liste. En cas d'absence ou de discordance sur des modèles multi-variantes, statut **FAIL immédiat**.
-   - **Formule Enrichie des Tags WooCommerce (10 à 14 Tags)** : Vérifier que `woocommerce_csv.Tags` comporte entre 10 et 14 tags précis et dédoublonnés intégrant les Top Specs matérielles, la typologie, et les tags obligatoires `Abidjan` et `My-eStore` (statut FAIL si tags squelettiques < 8 tags ou tags obligatoires absents).
-   - **Fluff & Exagérations** : Proscription absolue des superlatifs ("ultime", "révolutionnaire", "parfait", "exceptionnel", "inégalé").
+### Étape 1 : Contrôle Éditorial, Structurel & Sécurité (JSON Parent)
+Vérifier sur le JSON parent en cohérence avec [`content-quality-validator`](../skills/content-quality-validator/SKILL.md) :
+- **Langue (`generation_metadata.language`)** : `"fr"` ou `"en"`, cohérente dans tout le document.
+- **Formule Éditoriale Adaptative (`generation_metadata.editorial_formula`)** : `preset` (`compact` | `standard` | `longform` | `custom`), nombre de sections H2 (`2–6`) et paragraphes (`1–3`) alignés, **0% de phrases > 20 mots**, taux de transitions strictement **> 30% et < 50%**.
+- **Titres Standard B** : Aucune formule générique (*« Fiche Technique »*, *« Technical Sheet »*).
+- **Zéro Hyperbole** : Aucun superlatif/exagération FR ou EN.
+- **Déclinaisons `paired_variants` [GATE BLOQUANT]** : Présentes pour tout modèle multi-configurations, `sku_suffix` 100% uniques, synchronisées avec `Attribute 1, 2, 3`.
+- **Poids Strictement Optionnel** : Ne jamais exiger de poids ni rejeter sur fourchette arbitraire ; rejeter uniquement une valeur numérique `<= 0` ou un placeholder (`N/A`, `TBD`).
+- **CTA Optionnel & Sources Sûres** : Le bloc `cta` est optionnel (CTA `OFF` par défaut) ; toutes les URLs (`sources`, `specs_sources`, `footer.sources`, `cta`) doivent être des URLs `http(s)` sûres sans lien tiers/comparateur.
+- **Tags Enrichis** : 10 à 14 tags pertinents et dédoublonnés dans `woocommerce_csv.Tags`.
 
-### Étape 2 : Exécution des Tests Python (Audit QA par Batch)
-1. Lancer la suite d'audits en lot (batch) sur l'ensemble du dossier de JSON parents :
-   ```bash
-   # 1. Audit Approfondi de la Structure JSON Parents V3.4 (Test Structurel Obligatoire)
-   python scripts/tools/product_data/audit_json_structure.py --dir "product-data/[marque]"
+### Étape 2 : Exécution des Scripts QA Python (Batch ou Unitaire)
+```bash
+# 1. Audit Structure JSON V4.4 (editorial_formula, paired_variants, URLs, CTA optionnel)
+python scripts/tools/product_data/audit_json_structure.py --dir "product-data/[marque]"
 
-   # 2. Audit AIOSEO & Lisibilité par Lot
-   python scripts/tools/data_processing/audit_batch_aioseo.py --dir "product-data/[marque]"
+# 2. Validation Specs Factuelles, Poids Optionnel & Sources http(s)
+python scripts/tools/product_data/validate_product_data.py --input "product-data/[marque]" --batch
 
-   # 3. Audit de Structure & Specs Factuelles
-   python scripts/tools/product_data/validate_product_data.py --input "product-data/[marque]" --batch
+# 3. Audit AIOSEO EN/FR (0% >20 mots, 31-49% transitions, word count adaptatif, H1)
+python scripts/tools/data_processing/audit_batch_aioseo.py --dir "product-data/[marque]" --lang auto
 
-   # 4. Détection des Hyperboles par Lot
-   python scripts/tools/data_processing/copywriting_remediation.py detect --products-dir "product-data/[marque]"
-   ```
+# 4. Détection Hyperboles EN/FR (bloquant)
+python scripts/tools/data_processing/copywriting_remediation.py detect --products-dir "product-data/[marque]" --fail-on-detect
+```
+*(Ou exécuter directement l'ensemble des 6 gates — incluant compilation + validation HTML/XSS — via `python scripts/run_pipeline.py`.)*
 
-### Étape 3 : Routage des Erreurs (Maker/Checker)
-- **Cas 1 (Erreur Éditoriale, AIOSEO ou Structure V3.4)** : Le QA génère un rapport **FAIL**, cite les phrases ou clés non conformes, et **renvoie le JSON parent au Maker** pour réécriture.
-- **Cas 2 (Plantage Script Python)** : Vérifier d'abord que le JSON d'entrée est valide ; si le bug vient du script, le signaler à l'utilisateur, appliquer une correction chirurgicale, retester localement (Exit 0), puis reprendre l'audit.
+### Étape 3 : Contrôle HTML & Sécurité Post-Compilation (Gate 6)
+```bash
+python scripts/validate_html_template.py \
+  --product-path "products/[marque]/compiled/[slug]" \
+  --data "product-data/[marque]/[slug].json"
+```
+Vérifie : agnostique des 4 thèmes, exactitude du word count éditorial JSON=HTML, absence de `specs-*.html`, conformité CTA opt-in (`--with-cta` uniquement si activé), et **0 faille XSS** (`<script>`, `<iframe>`, `javascript:`, `on*=`).
 
-### Étape 4 : Validation Finale & Autorisation de Duplication
-- Lorsque toutes les vérifications sont au vert (100% PASS), le QA émet un **PASS** et autorise la duplication du JSON Parent vers la chaîne de déclinaison des variantes.
+### Étape 4 : Routage des Erreurs (Maker/Checker)
+- **Erreur Éditoriale / Structure / QA** → Émettre **FAIL**, lister les champs exacts en erreur et renvoyer au Maker pour correction sur le JSON parent.
+- **Bug de Script Python** → Diagnostiquer le JSON d'entrée d'abord ; si le bug vient du script, le signaler, appliquer une correction chirurgicale, retester (`exit 0`), puis reprendre l'audit.
+- **100% PASS** → Autoriser l'export CSV WooCommerce final.

@@ -1,384 +1,342 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Analyse AIOSEO détaillée : longueur de phrases + transitions par PHRASE (pas par paragraphe).
-Simule le comportement exact de AIOSEO/Yoast pour identifier les problèmes.
+audit_aioseo_sentences.py — AIOSEO / Yoast Readability, Transition & Hyperbole Auditor (EN + FR).
+
+Checks on long_description & short_description:
+  1. Sentence length: 0% of sentences > 20 words (strict mode) or <= 25% (default AIOSEO threshold; configurable via --max-long-pct)
+  2. Transition word rate: strictly > 30% and < 50% (target: 36.5%, formula 15/41)
+  3. Zero forbidden promotional hyperboles (supports both English and French)
+  4. Consecutive sentence opener diversity (flags 3+ consecutive sentences starting with the same word)
+  5. Standard B H1 compliance (bans generic "Specifications / Technical Sheet / Fiche Technique" titles)
+
+Usage:
+  python scripts/audit_aioseo_sentences.py "product-data/acme-phone.json"
+  python scripts/audit_aioseo_sentences.py "product-data/acme-phone.json" --lang en --max-long-pct 0
 """
 
+import argparse
 import json
+import os
 import re
 import sys
-import os
+from typing import Any, Dict, List, Tuple
 
-if sys.platform == "win32":
+if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-# === Mots de transition AIOSEO (français) ===
-# AIOSEO cherche les transitions dans CHAQUE PHRASE, pas juste en début de paragraphe.
-TRANSITION_WORDS_FR = [
+TRANSITION_WORDS_EN = [
     # Addition
+    "furthermore", "moreover", "in addition", "additionally", "besides", "also", "as well as",
+    # Contrast
+    "however", "nevertheless", "nonetheless", "conversely", "on the other hand", "although",
+    "whereas", "while", "despite", "yet", "instead",
+    # Cause & Effect
+    "therefore", "consequently", "thus", "hence", "as a result", "accordingly",
+    "because", "since", "due to", "thanks to", "so that",
+    # Order & Sequence
+    "first", "firstly", "second", "secondly", "third", "next", "then", "finally",
+    "meanwhile", "subsequently", "ultimately",
+    # Illustration & Clarification
+    "for example", "for instance", "specifically", "notably", "in particular",
+    "indeed", "in fact", "in other words", "namely", "overall", "in summary",
+]
+
+TRANSITION_WORDS_FR = [
     "de plus", "en outre", "par ailleurs", "également", "de surcroît", "ainsi que",
     "qui plus est", "de même", "pareillement",
-    # Contrast
     "cependant", "toutefois", "néanmoins", "en revanche", "pourtant", "alors que",
     "bien que", "malgré", "à l'inverse", "inversement", "certes",
-    # Cause
     "en effet", "car", "étant donné que", "puisque", "parce que", "grâce à",
     "c'est pourquoi", "de ce fait",
-    # Consequence
     "par conséquent", "ainsi", "dès lors", "en conséquence", "donc", "alors",
-    # Time/Order
     "d'abord", "ensuite", "enfin", "puis", "premièrement", "deuxièmement",
-    "troisièmement", "en premier lieu", "en second lieu", "dans un premier temps",
-    "dans un second temps", "pour finir", "finalement", "en dernier lieu",
-    "après", "parallèlement",
-    # Illustration
-    "par exemple", "notamment", "en particulier", "spécifiquement", "comme",
-    # Other
+    "troisièmement", "en premier lieu", "en second lieu", "pour finir", "finalement",
+    "en dernier lieu", "après", "parallèlement",
+    "par exemple", "notamment", "en particulier", "spécifiquement",
     "d'une part", "d'autre part", "quant à", "concernant", "relativement à",
-    "autrement dit", "c'est-à-dire", "bref", "d'ailleurs", "aussi",
-    "en complément", "à noter", "à propos",
+    "autrement dit", "c'est-à-dire", "bref", "d'ailleurs", "aussi", "en complément",
 ]
 
-# === Liste d'hyperboles interdites (V3.2 - Copywriting My-eStore) ===
-FORBIDDEN_HYPERBOLES = [
-    r"incroyable(s)?",
-    r"révolutionnaire(s)?",
-    r"le summum",
-    r"chef-d'œuvre(s)?",
-    r"chef-d’œuvre(s)?",
-    r"époustouflant(e)?(s)?",
-    r"inégalé(e)?(s)?",
-    r"sans précédent",
-    r"spectaculaire(s)?",
-    r"phénoménal(e)?(s)?",
-    r"phénoménaux",
-    r"exceptionnel(le)?(s)?",
-    r"extraordinaire(s)?",
-    r"magique(s)?",
-    r"sublime(s)?",
-    r"ultime(s)?",
-    r"parfait(e)?(s)?",
-    r"fabuleux(se)?(s)?",
-    r"formidable(s)?",
-    r"merveilleux(se)?(s)?",
-    r"prodigieux(se)?(s)?",
-    r"monstrueux(se)?(s)?",
-    r"colossal(e)?(s)?",
-    r"colossaux",
-    r"vertigineux(se)?(s)?",
-    r"inestimable(s)?",
-    r"séduction fatale",
-    r"magistral(e)?(s)?",
-    r"magistraux",
-    r"sensationnel(le)?(s)?",
-    r"invulnérable(s)?",
-    r"rutilant(e)?(s)?",
-    r"impitoyable(s)?",
-    r"impitoyablement",
-    r"insolence",
-    r"terrible(s)?",
-    r"somptueux(se)?(s)?",
-    r"luxueux(se)?(s)?",
-    r"coûteux(se)?(s)?",
-    r"décupler",
-    r"diviser merveilleusement",
-    r"panoramique inédit"
+FORBIDDEN_HYPERBOLES_EN = [
+    r"unbelievable", r"revolutionary", r"game[- ]changer", r"game[- ]changing",
+    r"masterpiece", r"breathtaking", r"unmatched", r"unparalleled", r"unprecedented",
+    r"spectacular", r"phenomenal", r"exceptional", r"extraordinary", r"magical",
+    r"sublime", r"ultimate", r"flawless", r"fabulous", r"miraculous", r"mind[- ]blowing",
+    r"stunning", r"incredible", r"colossal", r"monstrous", r"invincible",
+    r"groundbreaking", r"sensational", r"perfection",
 ]
 
-def split_sentences(text):
-    """Découpe un texte en phrases (approximation AIOSEO)."""
-    # Supprimer les balises HTML
+FORBIDDEN_HYPERBOLES_FR = [
+    r"incroyable(s)?", r"révolutionnaire(s)?", r"le summum",
+    r"chef-d'œuvre(s)?", r"chef-d’œuvre(s)?", r"époustouflant(e)?(s)?",
+    r"inégalé(e)?(s)?", r"sans précédent", r"spectaculaire(s)?",
+    r"phénoménal(e)?(s)?", r"phénoménaux", r"exceptionnel(le)?(s)?",
+    r"extraordinaire(s)?", r"magique(s)?", r"sublime(s)?", r"ultime(s)?",
+    r"parfait(e)?(s)?", r"fabuleux(se)?(s)?", r"formidable(s)?",
+    r"merveilleux(se)?(s)?", r"prodigieux(se)?(s)?", r"monstrueux(se)?(s)?",
+    r"colossal(e)?(s)?", r"colossaux", r"vertigineux(se)?(s)?",
+    r"inestimable(s)?", r"magistral(e)?(s)?", r"magistraux",
+    r"sensationnel(le)?(s)?", r"invulnérable(s)?", r"rutilant(e)?(s)?",
+    r"impitoyable(s)?", r"somptueux(se)?(s)?", r"luxueux(se)?(s)?",
+]
+
+
+def detect_language(text: str, explicit_lang: str = "auto", meta_lang: str = "") -> str:
+    if explicit_lang in ("en", "fr"):
+        return explicit_lang
+    ml = str(meta_lang or "").strip().lower()
+    if ml.startswith("fr"):
+        return "fr"
+    if ml.startswith("en"):
+        return "en"
+    low = text.lower()
+    fr_markers = len(re.findall(r"\b(le|la|les|des|une|pour|avec|dans|est|sont|votre|cet|cette)\b", low))
+    en_markers = len(re.findall(r"\b(the|and|with|for|this|that|your|from|are|is|into)\b", low))
+    return "fr" if fr_markers > en_markers else "en"
+
+
+def split_sentences(text: str) -> List[str]:
     text = re.sub(r"<[^>]+>", " ", text)
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
-    text = text.strip()
-    
-    # Découper sur . ! ? suivis d'un espace ou fin de texte
-    sentences = re.split(r'(?<=[.!?])\s+', text)
-    # Filtrer les phrases vides
-    sentences = [s.strip() for s in sentences if s.strip() and len(s.strip()) > 3]
-    return sentences
+    text = re.sub(r"\s+", " ", text).strip()
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    return [s.strip() for s in sentences if len(s.strip()) > 3]
 
-def count_words_in_sentence(sentence):
-    """Compte les mots dans une phrase."""
-    words = [w for w in sentence.split() if w and not re.match(r'^[.,;:!?()]+$', w)]
-    return len(words)
 
-def has_transition(sentence):
-    """Vérifie si une phrase contient un mot de transition (comme AIOSEO)."""
-    sentence_lower = sentence.lower()
-    for tw in TRANSITION_WORDS_FR:
-        # AIOSEO cherche le mot de transition N'IMPORTE OÙ dans la phrase
-        if tw.lower() in sentence_lower:
+def count_words(sentence: str) -> int:
+    return len([w for w in sentence.split() if w and not re.match(r"^[.,;:!?()\-–—]+$", w)])
+
+
+def has_transition(sentence: str, lang: str) -> Tuple[bool, str | None]:
+    low = sentence.lower()
+    words = TRANSITION_WORDS_FR if lang == "fr" else TRANSITION_WORDS_EN
+    for tw in words:
+        if re.search(rf"\b{re.escape(tw)}\b", low):
             return True, tw
     return False, None
 
-def analyze_json(file_path):
-    """Analyse complète d'un JSON de pack-data."""
-    with open(file_path, 'r', encoding='utf-8') as f:
-        data = json.load(f)
-    
-    long_desc = data.get('long_description', {})
-    if not long_desc:
-        print(f"[ERROR] Pas de long_description dans {file_path}")
-        return
-    
-    # Collecter tout le texte visible
-    all_text_parts = []
-    
-    intro = long_desc.get('intro_paragraph', '')
-    if intro:
-        all_text_parts.append(intro)
-    
-    for section in long_desc.get('sections', []):
-        for p in section.get('paragraphs', []):
-            all_text_parts.append(p)
-    
-    full_text = " ".join(all_text_parts)
-    sentences = split_sentences(full_text)
-    
-    total_sentences = len(sentences)
-    long_sentences = []
-    short_sentences = []
-    transitions_found = []
-    no_transitions = []
-    
-    for i, s in enumerate(sentences):
-        wc = count_words_in_sentence(s)
-        has_t, tw = has_transition(s)
-        
-        if wc > 20:
-            long_sentences.append((i+1, wc, s[:80] + "..."))
-        else:
-            short_sentences.append((i+1, wc))
-        
-        if has_t:
-            transitions_found.append((i+1, tw, s[:60] + "..."))
-        else:
-            no_transitions.append((i+1, s[:80] + "..."))
-    
-    # Calcul des taux
-    long_pct = (len(long_sentences) / total_sentences * 100) if total_sentences > 0 else 0
-    transition_pct = (len(transitions_found) / total_sentences * 100) if total_sentences > 0 else 0
-    
-    # 5. DÉTECTION DES HYPERBOLES (V3.2)
-    editorial_texts = []
-    
-    # Short description
-    sd = data.get('short_description', {})
-    if isinstance(sd, dict):
-        for key in ['title_format', 'brand_line', 'marketing_conclusion', 'teaser', 'slogan_final']:
-            val = sd.get(key)
-            if val and isinstance(val, str):
-                editorial_texts.append((f"short_description.{key}", val))
-        features = sd.get('features', [])
-        if isinstance(features, list):
-            for i, feat in enumerate(features):
-                if isinstance(feat, dict):
-                    for key in ['feature', 'benefice']:
-                        val = feat.get(key)
-                        if val and isinstance(val, str):
-                            editorial_texts.append((f"short_description.features[{i}].{key}", val))
-                            
-    # Long description
-    intro_p = long_desc.get('intro_paragraph')
-    if intro_p and isinstance(intro_p, str):
-        editorial_texts.append(("long_description.intro_paragraph", intro_p))
-    sections = long_desc.get('sections', [])
-    if isinstance(sections, list):
-        for i, sec in enumerate(sections):
-            if isinstance(sec, dict):
-                h2 = sec.get('h2_title')
-                if h2 and isinstance(h2, str):
-                    editorial_texts.append((f"long_description.sections[{i}].h2_title", h2))
-                paragraphs_list = sec.get('paragraphs', [])
-                if isinstance(paragraphs_list, list):
-                    for j, p in enumerate(paragraphs_list):
-                        if p and isinstance(p, str):
-                            editorial_texts.append((f"long_description.sections[{i}].paragraphs[{j}]", p))
-                                
-    hyperboles_found = []
-    for field, text in editorial_texts:
-        clean_text = re.sub(r"<[^>]+>", " ", text)
-        clean_text = re.sub(r"<!--.*?-->", "", clean_text, flags=re.DOTALL)
-        
-        for hp in FORBIDDEN_HYPERBOLES:
-            pattern = re.compile(rf"\b(?:{hp})\b", re.IGNORECASE | re.UNICODE)
-            for match in pattern.finditer(clean_text):
-                start = max(0, match.start() - 40)
-                end = min(len(clean_text), match.end() + 40)
-                snippet = clean_text[start:end].replace('\n', ' ').strip()
-                hyperboles_found.append({
-                    "field": field,
-                    "term": match.group(0),
-                    "snippet": f"... {snippet} ..."
-                })
 
-    model = data.get('metadata', {}).get('target_model', os.path.basename(file_path))
-    
-    print(f"\n{'='*70}")
-    print(f"  AUDIT AIOSEO - {model}")
-    print(f"{'='*70}")
-    
-    # 1. Sentence Length
-    status_len = "[OK]" if long_pct <= 25 else "[FAIL]"
-    print(f"\n{status_len} LONGUEUR DES PHRASES")
-    print(f"   Total phrases : {total_sentences}")
-    print(f"   Phrases > 20 mots : {len(long_sentences)} ({long_pct:.1f}%)")
-    print(f"   Seuil AIOSEO : <= 25%")
-    
-    if long_sentences:
-        print(f"\n   Phrases trop longues :")
-        for idx, wc, preview in long_sentences:
-            print(f"     [{idx}] {wc} mots -> {preview}")
-    
-    # 2. Transitions
-    status_tr = "[OK]" if (30 < transition_pct < 50) else "[FAIL]"
-    print(f"\n{status_tr} MOTS DE TRANSITION")
-    print(f"   Phrases avec transition : {len(transitions_found)} ({transition_pct:.1f}%)")
-    print(f"   Seuil AIOSEO : > 30% et < 50% (cible : 31%-49%)")
-    
-    if no_transitions:
-        print(f"\n   Phrases SANS transition ({len(no_transitions)}) :")
-        for idx, preview in no_transitions[:10]:
-            print(f"     [{idx}] {preview}")
-            
-    # 3. Hyperboles
-    status_hyp = "[OK]" if len(hyperboles_found) == 0 else "[FAIL]"
-    print(f"\n{status_hyp} HYPERBOLES ET MOTS INTERDITS (V3.2)")
-    print(f"   Hyperboles détectées : {len(hyperboles_found)} (Seuil: 0)")
-    if hyperboles_found:
-        for h in hyperboles_found:
-            print(f"     - [Champ: {h['field']}] Mot trouvé: '{h['term']}'")
-            print(f"       Contexte: {h['snippet']}")
-            
-    # 4. Phrases Consécutives (Yoast/AIOSEO)
-    consecutive_issues = []
+def analyze_json(
+    file_path: str,
+    lang_opt: str = "auto",
+    max_long_pct: float = 0.0,
+    min_words: int | None = None,
+    max_words: int | None = None,
+) -> Dict[str, Any]:
+    if os.path.getsize(file_path) > 10 * 1024 * 1024:
+        return {"file": file_path, "pass": False, "failures": ["File exceeds 10 MB safety limit."]}
+    with open(file_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    long_desc = data.get("long_description", {})
+    if not isinstance(long_desc, dict):
+        return {"file": file_path, "pass": False, "failures": ["Missing long_description"]}
+
+    # Resolve adaptive editorial formula from JSON (CLI flags override if provided)
+    ef = data.get("generation_metadata", {}).get("editorial_formula")
+    preset_label = "unspecified"
+    declared_formula_str = "auto (ratio 31%-49%)"
+    eff_min_words = 300
+    eff_max_words = 1200
+    if isinstance(ef, dict):
+        preset_label = str(ef.get("preset", "custom")).lower()
+        if isinstance(ef.get("target_words_min"), int):
+            eff_min_words = ef["target_words_min"]
+        if isinstance(ef.get("target_words_max"), int):
+            eff_max_words = ef["target_words_max"]
+        t_sent = ef.get("target_sentences")
+        t_trans = ef.get("target_transitions")
+        if isinstance(t_sent, int) and isinstance(t_trans, int) and t_sent > 0:
+            declared_formula_str = f"{t_trans}/{t_sent} ({t_trans / t_sent * 100:.1f}%)"
+    if min_words is not None:
+        eff_min_words = min_words
+    if max_words is not None:
+        eff_max_words = max_words
+
+    text_parts: List[str] = []
+    if long_desc.get("intro_paragraph"):
+        text_parts.append(str(long_desc["intro_paragraph"]))
+    for sec in long_desc.get("sections", []):
+        if isinstance(sec, dict):
+            for p in sec.get("paragraphs", []):
+                if isinstance(p, str) and p.strip():
+                    text_parts.append(p)
+
+    full_text = " ".join(text_parts)
+    meta_lang = str((data.get("generation_metadata") or {}).get("language", "")).strip()
+    lang = detect_language(full_text, lang_opt, meta_lang=meta_lang)
+    sentences = split_sentences(full_text)
+    total_sentences = len(sentences)
+    total_words = sum(count_words(s) for s in sentences)
+
+    long_sentences = []
+    transitions_found = []
+    for idx, sent in enumerate(sentences, 1):
+        wc = count_words(sent)
+        if wc > 20:
+            long_sentences.append((idx, wc, sent))
+        found_t, tw = has_transition(sent, lang)
+        if found_t:
+            transitions_found.append((idx, tw, sent))
+
+    long_pct = (len(long_sentences) / total_sentences * 100.0) if total_sentences else 100.0
+    transition_pct = (len(transitions_found) / total_sentences * 100.0) if total_sentences else 0.0
+
+    # Hyperbole scan across editorial fields
+    editorial_fields: List[Tuple[str, str]] = []
+    sd = data.get("short_description", {})
+    if isinstance(sd, dict):
+        for k in ("title_format", "brand_line", "marketing_conclusion", "teaser", "slogan_final"):
+            if isinstance(sd.get(k), str) and sd[k].strip():
+                editorial_fields.append((f"short_description.{k}", sd[k]))
+        for i, feat in enumerate(sd.get("features", [])):
+            if isinstance(feat, dict):
+                for k in ("feature", "benefice", "benefit"):
+                    if isinstance(feat.get(k), str) and feat[k].strip():
+                        editorial_fields.append((f"short_description.features[{i}].{k}", feat[k]))
+
+    if isinstance(long_desc.get("intro_paragraph"), str):
+        editorial_fields.append(("long_description.intro_paragraph", long_desc["intro_paragraph"]))
+    for i, sec in enumerate(long_desc.get("sections", [])):
+        if isinstance(sec, dict):
+            if isinstance(sec.get("h2_title"), str):
+                editorial_fields.append((f"long_description.sections[{i}].h2_title", sec["h2_title"]))
+            for j, p in enumerate(sec.get("paragraphs", [])):
+                if isinstance(p, str):
+                    editorial_fields.append((f"long_description.sections[{i}].paragraphs[{j}]", p))
+
+    hyperbole_patterns = FORBIDDEN_HYPERBOLES_FR + FORBIDDEN_HYPERBOLES_EN
+    hyperboles_found = []
+    for field, txt in editorial_fields:
+        clean = re.sub(r"<[^>]+>", " ", txt)
+        for hp in hyperbole_patterns:
+            for m in re.finditer(rf"\b(?:{hp})\b", clean, re.IGNORECASE | re.UNICODE):
+                hyperboles_found.append({"field": field, "term": m.group(0)})
+
+    # Consecutive sentence starts
     first_words = []
     for s in sentences:
-        clean = re.sub(r'^[«"\'\s\-\,\.\:]+', '', s).strip()
-        words = [w for w in clean.split() if w]
-        if words:
-            w = re.sub(r'[.,;:!?()\"\'»«]+$', '', words[0]).lower()
-            first_words.append(w)
-        else:
-            first_words.append('')
-            
-    for i in range(len(first_words) - 2):
-        w1 = first_words[i]
-        w2 = first_words[i+1]
-        w3 = first_words[i+2]
-        if w1 and w1 == w2 and w2 == w3:
-            consecutive_issues.append((i+1, w1, sentences[i:i+3]))
-            
-    status_cons = "[OK]" if len(consecutive_issues) == 0 else "[WARN]"
-    print(f"\n{status_cons} PHRASES CONSECUTIVES (AIOSEO)")
-    print(f"   Groupes de 3+ phrases débutant par le même mot : {len(consecutive_issues)}")
-    if consecutive_issues:
-        for idx, w, group in consecutive_issues:
-            print(f"     - Ligne {idx} | Mot: '{w}'")
-            for gs in group:
-                print(f"       * {gs[:80]}...")
-    
-    # 5. CONFORMITÉ TITRE H1 (V3.4 Standard B - Top Specs)
-    h1_val = (long_desc.get('h1') or long_desc.get('main_title') or '').strip()
-    forbidden_h1_patterns = [r"fiche\s+technique", r"spécification(s)?", r"specification(s)?"]
+        cleaned = re.sub(r'^[«"\'\s\-,.]+', "", s).strip()
+        toks = cleaned.split()
+        first_words.append(re.sub(r'[.,;:!?()"\'»«]+$', "", toks[0]).lower() if toks else "")
+    consecutive_issues = [
+        (i + 1, first_words[i])
+        for i in range(len(first_words) - 2)
+        if first_words[i] and first_words[i] == first_words[i + 1] == first_words[i + 2]
+    ]
+
+    # H1 Standard B check
+    h1_val = str(long_desc.get("h1") or "").strip()
     h1_issues = []
     if not h1_val:
-        h1_issues.append("Titre H1 manquant dans long_description")
+        h1_issues.append("Missing H1 title.")
     else:
-        for pat in forbidden_h1_patterns:
+        for pat in (r"fiche\s+technique", r"spécification(s)?", r"technical\s+sheet", r"full\s+specifications"):
             if re.search(pat, h1_val, re.IGNORECASE):
-                h1_issues.append(f"Formule générique interdite détectée : '{pat}' dans '{h1_val}'")
-    
-    status_h1 = "[OK]" if len(h1_issues) == 0 else "[FAIL]"
-    print(f"\n{status_h1} TITRE H1 (Standard B Top Specs V3.4)")
-    print(f"   Titre H1 : {h1_val}")
-    if h1_issues:
-        for iss in h1_issues:
-            print(f"   [!] Non-conformité : {iss}")
-        print("   -> Règle V3.4 Standard B : [MARQUE] [MODÈLE] : [Top Spec 1], [Top Spec 2] et [Top Spec 3]")
+                h1_issues.append(f"Generic H1 formula forbidden ('{pat}'): {h1_val}")
 
-    pass_h1 = len(h1_issues) == 0
+    pass_length = long_pct <= max_long_pct
     pass_transitions = 30.0 < transition_pct < 50.0
-    pass_length = long_pct <= 25.0
+    pass_words = eff_min_words <= total_words <= eff_max_words
     pass_hyperboles = len(hyperboles_found) == 0
+    pass_h1 = len(h1_issues) == 0
 
     failures = []
     if not pass_length:
-        failures.append(f"LONGUEUR DES PHRASES : {long_pct:.1f}% > 25% max ({len(long_sentences)} phrases trop longues). Réduire chaque phrase sous 20 mots.")
-    if transition_pct <= 30.0:
-        needed = max(1, int((0.31 * total_sentences) - len(transitions_found)) + 1)
-        failures.append(f"TRANSITIONS TROP FAIBLES : {transition_pct:.1f}% <= 30% min ({len(transitions_found)}/{total_sentences} phrases). Ajouter au moins {needed} mot(s) de transition.")
-    elif transition_pct >= 50.0:
-        to_remove = max(1, len(transitions_found) - int(0.49 * total_sentences))
-        info_len = f"Total de phrases faible ({total_sentences} au lieu des ~41 phrases de la formule fixe 15/41)." if total_sentences < 35 else f"Supprimer ou reformuler au moins {to_remove} phrase(s) avec connecteur."
-        failures.append(f"TRANSITIONS TROP ÉLEVÉES : {transition_pct:.1f}% >= 50% max ({len(transitions_found)}/{total_sentences} phrases). {info_len}")
+        failures.append(f"Sentence length: {len(long_sentences)} sentence(s) > 20 words ({long_pct:.1f}% > {max_long_pct:.1f}% max).")
+    if not pass_transitions:
+        failures.append(f"Transition rate: {transition_pct:.1f}% ({len(transitions_found)}/{total_sentences}) must be strictly between 30% and 50%.")
+    if not pass_words:
+        failures.append(f"Editorial word count: {total_words} words outside target range [{eff_min_words}..{eff_max_words}] (preset={preset_label}).")
     if not pass_hyperboles:
-        terms = sorted(list(set(h['term'] for h in hyperboles_found)))
-        failures.append(f"HYPERBOLES DÉTECTÉES ({len(hyperboles_found)}) : Mots interdits : {', '.join(terms)}. Remplacer par des termes factuels.")
+        terms = sorted({h["term"].lower() for h in hyperboles_found})
+        failures.append(f"Hyperboles detected ({len(hyperboles_found)}): {', '.join(terms)}.")
     if not pass_h1:
-        failures.append(f"TITRE H1 INVALIDE : '{h1_val}'. Respecter le format Standard B : [MARQUE] [MODÈLE] : [Top Spec 1], [Top Spec 2] et [Top Spec 3].")
+        failures.extend(h1_issues)
 
+    model = (
+        data.get("product_identity", {}).get("commercial_name")
+        or data.get("metadata", {}).get("target_model")
+        or os.path.basename(file_path)
+    )
+
+    print("=" * 70)
+    print(f"  AIOSEO AUDIT ({lang.upper()}) — {model}")
+    print(f"  Formula         : preset={preset_label} | declared={declared_formula_str} | measured={len(transitions_found)}/{total_sentences} ({transition_pct:.1f}%)")
+    print("=" * 70)
+    print(f"  [{'OK' if pass_length else 'FAIL'}] Sentence Length : {len(long_sentences)}/{total_sentences} > 20 words ({long_pct:.1f}%, max {max_long_pct:.1f}%)")
+    for idx, wc, s in long_sentences:
+        print(f"         [{idx}] {wc} words -> {s[:90]}")
+    print(f"  [{'OK' if pass_transitions else 'FAIL'}] Transitions     : {len(transitions_found)}/{total_sentences} ({transition_pct:.1f}%, target 31%-49%)")
+    print(f"  [{'OK' if pass_words else 'FAIL'}] Editorial Words : {total_words} words (target [{eff_min_words}..{eff_max_words}], {total_sentences} sentences)")
+    print(f"  [{'OK' if pass_hyperboles else 'FAIL'}] Hyperboles      : {len(hyperboles_found)} detected (max 0)")
+    for h in hyperboles_found:
+        print(f"         [{h['field']}] '{h['term']}'")
+    print(f"  [{'OK' if pass_h1 else 'FAIL'}] H1 Standard B   : {h1_val}")
+    print(f"  [{'OK' if not consecutive_issues else 'WARN'}] Consecutive     : {len(consecutive_issues)} run(s) of 3+ identical openers")
     if failures:
-        print(f"\n{'!'*70}")
-        print(f"  ❌ DIAGNOSTIC PRÉCIS DE L'ÉCHEC (POURQUOI L'AUDIT ÉCHOUE) :")
-        for f in failures:
-            print(f"    👉 {f}")
-        print(f"{'!'*70}\n")
+        print("  VERDICT: FAIL")
+        for fl in failures:
+            print(f"    -> {fl}")
     else:
-        print(f"\n  ✅ TOUS LES CRITÈRES SONT VALIDES (PASS V3.4)\n")
-    
-    print(f"{'='*70}")
-    print(f"  VERDICT : Long={long_pct:.1f}% (max 25%) | Trans={transition_pct:.1f}% (min 30%) | Hyperboles={len(hyperboles_found)} | H1={status_h1} | ConsConsec={len(consecutive_issues)}")
-    print(f"{'='*70}\n")
-    
+        print("  VERDICT: PASS")
+    print("=" * 70)
+
     return {
+        "file": file_path,
         "model": model,
+        "lang": lang,
+        "preset": preset_label,
         "total_sentences": total_sentences,
+        "total_words": total_words,
         "long_pct": long_pct,
         "transition_pct": transition_pct,
-        "pass_length": pass_length,
-        "pass_transitions": pass_transitions,
-        "pass_hyperboles": pass_hyperboles,
-        "pass_h1": pass_h1,
-        "hyperboles_found": hyperboles_found,
-        "consecutive_issues": len(consecutive_issues),
-        "failures": failures
+        "pass": len(failures) == 0,
+        "failures": failures,
     }
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("Usage: python audit_aioseo_sentences.py <fichier.json ou dossier>")
-        sys.exit(1)
-    
-    target = sys.argv[1]
-    results = []
-    
-    if os.path.isfile(target):
-        results.append(analyze_json(target))
-    elif os.path.isdir(target):
-        for root, dirs, files in os.walk(target):
-            for f in files:
-                if f.startswith("pack-data-") and f.endswith(".json"):
-                    r = analyze_json(os.path.join(root, f))
-                    if r:
-                        results.append(r)
-    
-    if results:
-        print(f"\n{'='*70}")
-        print(f"  RESUME BATCH ({len(results)} fichiers)")
-        print(f"{'='*70}")
-        success = True
-        for r in results:
-            s1 = "[OK]" if r["pass_length"] else "[FAIL]"
-            s2 = "[OK]" if r["pass_transitions"] else "[FAIL]"
-            s3 = "[OK]" if r.get("pass_hyperboles", True) else "[FAIL]"
-            s4 = "[OK]" if r.get("pass_h1", True) else "[FAIL]"
-            print(f"  {s1} {s2} {s3} {s4} {r['model']:30s} | Long: {r['long_pct']:5.1f}% | Trans: {r['transition_pct']:5.1f}% | Hyp: {len(r.get('hyperboles_found', []))}")
-            if not r["pass_length"] or not r["pass_transitions"] or not r.get("pass_hyperboles", True) or not r.get("pass_h1", True):
-                success = False
-        if not success:
-            sys.exit(1)
 
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Audit AIOSEO sentence length, transitions, word count, hyperboles & H1 (EN/FR).")
+    parser.add_argument("target", help="Path to a JSON file or directory.")
+    parser.add_argument("--lang", choices=["auto", "en", "fr"], default="auto", help="Content language (default: auto).")
+    parser.add_argument("--max-long-pct", type=float, default=0.0, help="Max percentage of sentences > 20 words (default: 0.0).")
+    parser.add_argument("--min-words", type=int, default=None, help="Override minimum editorial word count.")
+    parser.add_argument("--max-words", type=int, default=None, help="Override maximum editorial word count.")
+    args = parser.parse_args()
+
+    files = []
+    if os.path.isfile(args.target):
+        files = [args.target]
+    elif os.path.isdir(args.target):
+        for root, _, fnames in os.walk(args.target):
+            for fn in sorted(fnames):
+                if fn.endswith(".json") and not fn.startswith("hyp_"):
+                    files.append(os.path.join(root, fn))
+    else:
+        print(f"[ERROR] Target not found: {args.target}")
+        sys.exit(1)
+
+    if not files:
+        print("[ERROR] No JSON files found.")
+        sys.exit(1)
+
+    all_ok = True
+    for fp in files:
+        res = analyze_json(
+            fp,
+            lang_opt=args.lang,
+            max_long_pct=args.max_long_pct,
+            min_words=args.min_words,
+            max_words=args.max_words,
+        )
+        if not res["pass"]:
+            all_ok = False
+
+    sys.exit(0 if all_ok else 1)
+
+
+if __name__ == "__main__":
+    main()

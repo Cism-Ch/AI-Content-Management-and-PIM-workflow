@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WooCommerce PIM Template Theme &amp; Brand Color Preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    .shell { max-width: 980px; margin: 0 auto; }
+    .panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .panel-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .panel h2 { margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; }
+    .subtitle { margin: 2px 0 0 0; font-size: 12.5px; color: #64748b; }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .theme-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .theme-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .color-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      font-size: 12.5px;
+    }
+    .color-input {
+      width: 34px;
+      height: 30px;
+      padding: 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      cursor: pointer;
+      background: transparent;
+    }
+    .hex-input {
+      width: 92px;
+      padding: 5px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      color: #0f172a;
+    }
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px #cbd5e1;
+      cursor: pointer;
+    }
+    .btn-ghost {
+      padding: 5px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    .cmd-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .cmd-copy {
+      padding: 4px 10px;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .canvas-wrap {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+    }
+    .canvas-bar {
+      padding: 9px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 12px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .desc-note { margin: 8px 0 0 0; font-size: 12.5px; color: #475569; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="panel">
+      <div class="panel-top">
+        <div>
+          <h2>WooCommerce Product Template Studio (Offline Preview)</h2>
+          <p class="subtitle">Pick your preferred layout theme, customize your brand accent hex color, and toggle optional CTA buttons.</p>
+        </div>
+        <label class="toggle-pill">
+          <input id="ctaToggle" type="checkbox" />
+          <span id="ctaLabel">CTA Buttons: OFF (Default)</span>
+        </label>
+      </div>
+
+      <div id="themeButtons" class="controls-row">
+        <button class="theme-btn" data-theme="editorial-slate">1. Editorial Slate (Default)</button>
+        <button class="theme-btn" data-theme="nordic-emerald">2. Nordic Emerald</button>
+        <button class="theme-btn" data-theme="obsidian-amber">3. Obsidian Amber</button>
+        <button class="theme-btn" data-theme="classic-orange">4. Classic Orange</button>
+      </div>
+
+      <div class="color-bar">
+        <strong>Brand Accent Color:</strong>
+        <input id="colorPicker" class="color-input" type="color" value="#2563eb" title="Pick custom brand accent color" />
+        <input id="hexInput" class="hex-input" type="text" value="#2563eb" maxlength="7" aria-label="Hex color" />
+        <span class="swatch" data-hex="#2563eb" style="background:#2563eb" title="Cobalt Blue"></span>
+        <span class="swatch" data-hex="#059669" style="background:#059669" title="Emerald"></span>
+        <span class="swatch" data-hex="#d97706" style="background:#d97706" title="Amber"></span>
+        <span class="swatch" data-hex="#e11d48" style="background:#e11d48" title="Rose Red"></span>
+        <span class="swatch" data-hex="#7c3aed" style="background:#7c3aed" title="Royal Violet"></span>
+        <span class="swatch" data-hex="#0f766e" style="background:#0f766e" title="Deep Teal"></span>
+        <span class="swatch" data-hex="#facc15" style="background:#facc15" title="Bright Yellow (WCAG auto-contrast test)"></span>
+        <button id="resetColorBtn" class="btn-ghost" type="button">Reset Theme Color</button>
+      </div>
+
+      <p id="themeDesc" class="desc-note"></p>
+
+      <div class="cmd-box">
+        <code id="cliCmd">python scripts/theme_registry.py --set-default editorial-slate</code>
+        <button id="copyBtn" class="cmd-copy" type="button">Copy Command</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <div class="canvas-bar">
+        <span>Simulated WooCommerce Storefront Preview (100% Inline CSS)</span>
+        <span id="statusBadge" style="font-family: ui-monospace, monospace;">editorial-slate · #2563eb · CTA OFF</span>
+      </div>
+      <div id="previewCanvas"></div>
+    </div>
+  </div>
+
+  <script>
+    const THEME_DEFAULTS = {
+      "editorial-slate": {
+        accent: "#2563eb",
+        desc: "Minimalist premium layout: light 2-column highlights card, slate typography, crisp left-accent H2 sections, and dark slate table header.",
+        textMain: "#0f172a", textBody: "#334155", textMuted: "#64748b",
+        borderLight: "#e2e8f0", rowAlt: "#f8fafc",
+        tableHeadBg: "#0f172a", tableHeadFg: "#ffffff", tableCatBg: "#f8fafc",
+        h1Align: "left", boxMode: "light-grid", h2Mode: "left-bar-thin", ctaRadius: "10px"
+      },
+      "nordic-emerald": {
+        accent: "#059669",
+        desc: "Clean modern tech & appliance layout: soft tinted highlights card, underlined H2 headings, and matching tonal specs table.",
+        textMain: "#0f172a", textBody: "#374151", textMuted: "#6b7280",
+        borderLight: "#e5e7eb", rowAlt: "#f9fafb",
+        tableHeadBg: "ACCENT_DARK", tableHeadFg: "AUTO_DARK", tableCatBg: "ACCENT_SOFT_BG",
+        h1Align: "left", boxMode: "tinted-grid", h2Mode: "underline", ctaRadius: "999px"
+      },
+      "obsidian-amber": {
+        accent: "#d97706",
+        desc: "Editorial flagship layout: matte charcoal highlights card with top accent rule, numbered 01 / 02 H2 sections, and monochrome structured table.",
+        textMain: "#18181b", textBody: "#3f3f46", textMuted: "#71717a",
+        borderLight: "#e4e4e7", rowAlt: "#fafafa",
+        tableHeadBg: "#18181b", tableHeadFg: "#ffffff", tableCatBg: "#f4f4f5",
+        h1Align: "center", boxMode: "dark-grid", h2Mode: "numbered", ctaRadius: "8px"
+      },
+      "classic-orange": {
+        accent: "#ff4800",
+        desc: "High-contrast retail layout: dark highlights block, thick left-bar H2 headings, and full-accent table header.",
+        textMain: "#1d1d1f", textBody: "#1d1d1f", textMuted: "#86868b",
+        borderLight: "#f5f5f7", rowAlt: "#fbfbfb",
+        tableHeadBg: "ACCENT", tableHeadFg: "AUTO_ACCENT", tableCatBg: "#f5f5f7",
+        h1Align: "center", boxMode: "dark-list", h2Mode: "left-bar-thick", ctaRadius: "30px"
+      }
+    };
+
+    const DEMO = {
+      h1: "Nordic Nova X5 : 120Hz AMOLED Display, Snapdragon 7s Gen 3 and 5500 mAh Battery",
+      boxTitle: "Daily Usage Highlights",
+      energy: "Class B (EU EPREL)",
+      items: [
+        ["Fluid 120Hz AMOLED Screen", "Crisp 2400 x 1080 text and smooth app animations."],
+        ["Balanced 5G Platform", "Stable responsiveness across messaging, browsing, and streaming."],
+        ["50 MP OIS Main Camera", "Reduced hand shake on evening photos and handheld video."],
+        ["67W Fast USB-C Charging", "Quick energy recovery between busy workday sessions."]
+      ],
+      intro: "The Nordic Nova X5 targets users seeking dependable mid-range 5G performance for everyday tasks. It combines a bright 6.67-inch 120Hz AMOLED display with a 5500 mAh high-density battery. Furthermore, the Snapdragon 7s Gen 3 chip handles daily apps smoothly without overheating.",
+      sections: [
+        {
+          title: "Fluid 120Hz AMOLED Display and Ergonomic Build",
+          p1: "The 6.67-inch AMOLED screen delivers a sharp 2400 x 1080 pixel resolution for reading and video. Its 120Hz refresh rate keeps feeds and menus responsive during fast swipes. Moreover, Corning Gorilla Glass 5 shields the front panel against everyday pocket scratches.",
+          p2: "The chassis measures 7.9 mm thin and weighs just 192 grams for easy one-handed handling. Matte polycarbonate back panels resist smudges throughout busy commutes. Consequently, the physical design favors practical durability over fragile gloss."
+        },
+        {
+          title: "5500 mAh Battery Endurance and Modern Connectivity",
+          p1: "A generous 5500 mAh battery easily powers a full day of mixed 5G usage. When power runs low, 67W wired USB-C charging restores half capacity in under 25 minutes. As a result, battery anxiety stays minimal during long trips.",
+          p2: "Connectivity covers global 5G bands alongside Dual Nano-SIM and integrated eSIM support. Wi-Fi 6, Bluetooth 5.3, and NFC cover fast downloads, wireless audio, and tap-to-pay checkout reliably."
+        }
+      ],
+      specs: [
+        { name: "Design & Physical", rows: [["Dimensions", "161.8 x 74.9 x 7.9 mm"], ["Weight", "192 g"], ["Protection", "IP65 dust and splash resistant"]] },
+        { name: "Display", rows: [["Panel", "6.67-inch AMOLED, 120Hz, 1200 nits"], ["Resolution", "2400 x 1080 pixels (FHD+)"]] },
+        { name: "Performance", rows: [["Processor", "Snapdragon 7s Gen 3 (4nm)"], ["Memory", "8 GB / 12 GB RAM · 128 GB / 256 GB"]] },
+        { name: "Battery & Charge", rows: [["Capacity", "5500 mAh Li-Po"], ["Wired Charge", "67W USB-C Power Delivery"]] }
+      ]
+    };
+
+    function hexToRgb(hex) {
+      const h = hex.replace("#", "");
+      return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+    }
+    function rgbToHex(r, g, b) {
+      return "#" + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+    }
+    function luminance(hex) {
+      const [r, g, b] = hexToRgb(hex).map(c => {
+        const s = c / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    function mixWhite(hex, ratio) {
+      const [r, g, b] = hexToRgb(hex);
+      return rgbToHex(r * (1 - ratio) + 255 * ratio, g * (1 - ratio) + 255 * ratio, b * (1 - ratio) + 255 * ratio);
+    }
+    function darken(hex, factor) {
+      const [r, g, b] = hexToRgb(hex);
+      return rgbToHex(r * factor, g * factor, b * factor);
+    }
+    function contrastText(bgHex) { return luminance(bgHex) > 0.42 ? "#111827" : "#ffffff"; }
+    function readableOnLight(hex) { return luminance(hex) > 0.42 ? darken(hex, 0.55) : hex; }
+
+    function buildTokens(themeName, customAccent) {
+      const base = THEME_DEFAULTS[themeName];
+      const accent = /^#[0-9a-fA-F]{6}$/.test(customAccent) ? customAccent.toLowerCase() : base.accent;
+      const accentDark = darken(accent, 0.72);
+      const accentText = readableOnLight(accent);
+      const accentOnBg = contrastText(accent);
+      const accentSoftBg = mixWhite(accent, 0.92);
+      const accentSoftBorder = mixWhite(accent, 0.72);
+      const tableHeadBg = base.tableHeadBg === "ACCENT" ? accent : (base.tableHeadBg === "ACCENT_DARK" ? accentDark : base.tableHeadBg);
+      const tableHeadFg = base.tableHeadFg === "AUTO_ACCENT" ? accentOnBg : (base.tableHeadFg === "AUTO_DARK" ? contrastText(tableHeadBg) : base.tableHeadFg);
+      const tableCatBg = base.tableCatBg === "ACCENT_SOFT_BG" ? accentSoftBg : base.tableCatBg;
+      return { ...base, name: themeName, accent, accentDark, accentText, accentOnBg, accentSoftBg, accentSoftBorder, tableHeadBg, tableHeadFg, tableCatBg };
+    }
+
+    function renderBox(t) {
+      if (t.boxMode === "light-grid") {
+        return `<div class="experience-box" style="background-color: #f8fafc; border: 1px solid ${t.borderLight}; border-radius: 14px; padding: 24px 26px; margin: 0 0 32px 0;">
+          <p style="margin: 0 0 16px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: ${t.accentText};">${DEMO.boxTitle}</p>
+          <ul style="list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px;">
+            ${DEMO.items.map(([f, b]) => `<li style="padding-left: 14px; border-left: 2px solid ${t.accent}; font-size: 14px; color: ${t.textBody};"><strong style="display: block; color: ${t.textMain}; font-weight: 600; margin-bottom: 2px;">${f}</strong>${b}</li>`).join("")}
+          </ul>
+          <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid ${t.borderLight}; font-size: 12px; color: ${t.textMuted};">Energy Rating : <strong style="color: ${t.textMain};">${DEMO.energy}</strong></div>
+        </div>`;
+      }
+      if (t.boxMode === "tinted-grid") {
+        return `<div class="experience-box" style="background-color: ${t.accentSoftBg}; border: 1px solid ${t.accentSoftBorder}; border-radius: 14px; padding: 24px 26px; margin: 0 0 32px 0;">
+          <p style="margin: 0 0 14px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: ${t.accentText};">${DEMO.boxTitle}</p>
+          <ul style="list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 22px;">
+            ${DEMO.items.map(([f, b]) => `<li style="font-size: 14px; color: ${t.textBody};"><span style="color: ${t.accentText}; font-weight: 700; margin-right: 6px;">&#9679;</span><strong style="color: ${t.textMain};">${f}</strong> — ${b}</li>`).join("")}
+          </ul>
+          <div style="margin-top: 16px; padding-top: 10px; border-top: 1px dashed ${t.accentSoftBorder}; font-size: 12px; color: ${t.accentText};">Energy Rating : <strong>${DEMO.energy}</strong></div>
+        </div>`;
+      }
+      if (t.boxMode === "dark-grid") {
+        return `<div class="experience-box" style="background-color: #18181b; color: #f4f4f5; border-radius: 14px; padding: 26px 28px; margin: 0 0 34px 0; border-top: 3px solid ${t.accent};">
+          <p style="margin: 0 0 16px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: ${t.accent};">${DEMO.boxTitle}</p>
+          <ul style="list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px;">
+            ${DEMO.items.map(([f, b]) => `<li style="font-size: 14px; color: #d4d4d8;"><strong style="display: block; color: #ffffff; margin-bottom: 2px;">${f}</strong>${b}</li>`).join("")}
+          </ul>
+          <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid #27272a; font-size: 12px; color: #a1a1aa;">Energy Rating : <strong style="color: ${t.accent};">${DEMO.energy}</strong></div>
+        </div>`;
+      }
+      return `<div class="experience-box" style="background-color: #1d1d1f; color: #ffffff; border-radius: 16px; padding: 28px; margin: 0 0 32px 0; box-shadow: 0 8px 24px rgba(0,0,0,0.08);">
+        <p style="margin: 0 0 16px 0;"><strong style="color: ${t.accent}; text-transform: uppercase; letter-spacing: 2px; font-size: 0.9em; font-weight: 700;">${DEMO.boxTitle}</strong></p>
+        <ul style="list-style: none; padding: 0; margin: 0; color: #ffffff;">
+          ${DEMO.items.map(([f, b]) => `<li style="margin-bottom: 10px; font-size: 14.5px;"><strong>${f}</strong> — ${b}</li>`).join("")}
+        </ul>
+        <div style="margin-top: 16px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.18); font-size: 13px; font-weight: 700; color: ${t.accent};">Energy Rating : <span style="color: #ffffff;">${DEMO.energy}</span></div>
+      </div>`;
+    }
+
+    function renderH2(t, title, idx) {
+      if (t.h2Mode === "underline") {
+        return `<h2 style="font-size: clamp(18px, 3vw, 23px); font-weight: 700; color: ${t.textMain}; margin: 36px 0 14px 0; padding-bottom: 8px; border-bottom: 2px solid ${t.accentSoftBorder};">${title}</h2>`;
+      }
+      if (t.h2Mode === "numbered") {
+        return `<h2 style="font-size: clamp(18px, 3vw, 23px); font-weight: 700; color: ${t.textMain}; margin: 38px 0 14px 0; border-bottom: 1px solid ${t.borderLight}; padding-bottom: 10px;"><span style="font-size: 13px; font-weight: 700; color: ${t.accentText}; margin-right: 10px;">0${idx + 1}</span>${title}</h2>`;
+      }
+      const barW = t.h2Mode === "left-bar-thick" ? "5px" : "3px";
+      return `<h2 style="font-size: clamp(18px, 3vw, 24px); font-weight: 700; color: ${t.textMain}; margin: 38px 0 14px 0; padding-left: 14px; border-left: ${barW} solid ${t.accent};">${title}</h2>`;
+    }
+
+    function renderProduct(themeName, customAccent, withCta) {
+      const t = buildTokens(themeName, customAccent);
+      const secBorder = t.name === "editorial-slate" ? "2px solid #cbd5e1" : (t.name === "nordic-emerald" ? `2px solid ${t.accentSoftBorder}` : `2px solid ${t.accent}`);
+      return `<div id="product-long-description" style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: ${t.textMain}; line-height: 1.65; max-width: 880px; margin: 0 auto; padding: 30px 22px;">
+        <h1 style="font-size: clamp(22px, 4vw, 34px); font-weight: 800; line-height: 1.22; letter-spacing: -0.02em; margin: 0 0 24px 0; color: ${t.textMain}; text-align: ${t.h1Align};">${DEMO.h1}</h1>
+        ${renderBox(t)}
+        <p style="font-size: 17px; line-height: 1.75; color: ${t.textBody}; margin: 0 0 34px 0;">${DEMO.intro}</p>
+        ${DEMO.sections.map((s, i) => `
+          ${renderH2(t, s.title, i)}
+          <p style="font-size: 15.5px; line-height: 1.75; color: ${t.textBody}; margin: 0 0 16px 0;">${s.p1}</p>
+          <p style="font-size: 15.5px; line-height: 1.75; color: ${t.textBody}; margin: 0 0 16px 0;">${s.p2}</p>
+        `).join("")}
+        <div class="specs-container" style="margin-top: 40px;">
+          <div style="margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid ${t.borderLight};">
+            <h2 style="font-size: 20px; font-weight: 700; margin: 0 0 4px 0; color: ${t.textMain};">Technical Specifications : Nordic Nova X5</h2>
+            <p style="font-size: 13.5px; color: ${t.textMuted}; margin: 0;">Hardware specifications of the Nordic Nova X5.</p>
+          </div>
+          <div style="overflow-x: auto; border: 1px solid ${t.borderLight}; border-radius: 12px;">
+            <table class="product-specs-table" style="width: 100%; min-width: 480px; border-collapse: collapse; background: #ffffff;">
+              <thead>
+                <tr style="background-color: ${t.tableHeadBg}; color: ${t.tableHeadFg};">
+                  <th style="padding: 12px 14px; text-align: left; font-size: 12.5px; font-weight: 600; width: 24%;">Category</th>
+                  <th style="padding: 12px 14px; text-align: left; font-size: 12.5px; font-weight: 600; width: 28%;">Feature</th>
+                  <th style="padding: 12px 14px; text-align: left; font-size: 12.5px; font-weight: 600; width: 48%;">Details</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${DEMO.specs.map((sec, si) => sec.rows.map(([k, v], ri) => `
+                  <tr style="background-color: ${ri % 2 === 0 ? '#ffffff' : t.rowAlt}; border-top: ${ri === 0 && si > 0 ? secBorder : `1px solid ${t.borderLight}`};">
+                    ${ri === 0 ? `<td rowspan="${sec.rows.length}" style="background-color: ${t.tableCatBg}; padding: 12px 14px; vertical-align: top; font-weight: 600; color: ${t.accentText}; font-size: 13px;">${sec.name}</td>` : ""}
+                    <td style="padding: 11px 14px; color: ${t.textMuted}; font-size: 13px;">${k}</td>
+                    <td style="padding: 11px 14px; color: ${t.textMain}; font-size: 13.5px;">${v}</td>
+                  </tr>`).join("")).join("")}
+              </tbody>
+            </table>
+          </div>
+          <div style="font-size: 12px; color: ${t.textMuted}; margin-top: 20px; text-align: center; padding-top: 14px; border-top: 1px solid ${t.borderLight};">
+            <strong>Sources &amp; Verification :</strong>
+            <a href="#" style="color: ${t.accentText}; text-decoration: none; margin: 0 8px;">Official Store</a> &bull;
+            <a href="#" style="color: ${t.accentText}; text-decoration: none; margin: 0 8px;">Generic Web Search</a> &bull;
+            <a href="#" style="color: ${t.accentText}; text-decoration: none; margin: 0 8px;">Technical Specifications Search</a>
+            <span style="font-style: italic; display: block; margin-top: 8px;">Specifications Disclaimer: Technical specifications are provided for informational purposes based on official documentation.</span>
+          </div>
+        </div>
+        ${withCta ? `<div class="product-cta-block" style="display: flex; gap: 12px; justify-content: center; margin-top: 26px; flex-wrap: wrap;">
+          <a href="#" style="background-color: ${t.accent}; color: ${t.accentOnBg}; padding: 13px 26px; text-decoration: none; border-radius: ${t.ctaRadius}; font-weight: 600; font-size: 14px;">Back to top to order</a>
+          <a href="#" style="background-color: ${t.textMain}; color: #ffffff; padding: 13px 26px; text-decoration: none; border-radius: ${t.ctaRadius}; font-weight: 600; font-size: 14px;">Visit Official Store</a>
+        </div>` : ""}
+      </div>`;
+    }
+
+    let currentTheme = "editorial-slate";
+    let customAccent = "";
+
+    const themeBtns = document.querySelectorAll(".theme-btn");
+    const colorPicker = document.getElementById("colorPicker");
+    const hexInput = document.getElementById("hexInput");
+    const ctaToggle = document.getElementById("ctaToggle");
+    const ctaLabel = document.getElementById("ctaLabel");
+    const themeDesc = document.getElementById("themeDesc");
+    const cliCmd = document.getElementById("cliCmd");
+    const statusBadge = document.getElementById("statusBadge");
+    const previewCanvas = document.getElementById("previewCanvas");
+
+    function updateUI() {
+      const effectiveAccent = customAccent || THEME_DEFAULTS[currentTheme].accent;
+      const withCta = ctaToggle.checked;
+      colorPicker.value = effectiveAccent;
+      hexInput.value = effectiveAccent;
+      ctaLabel.textContent = withCta ? "CTA Buttons: ON (Opt-In)" : "CTA Buttons: OFF (Default)";
+      themeDesc.textContent = THEME_DEFAULTS[currentTheme].desc;
+      statusBadge.textContent = `${currentTheme} · ${effectiveAccent} · CTA ${withCta ? "ON" : "OFF"}`;
+
+      let cmd = `python scripts/theme_registry.py --set-default ${currentTheme}`;
+      if (customAccent) cmd += ` --accent-color "${customAccent}"`;
+      if (withCta) cmd += " --with-cta";
+      cliCmd.textContent = cmd;
+
+      themeBtns.forEach(b => b.classList.toggle("active", b.dataset.theme === currentTheme));
+      previewCanvas.innerHTML = renderProduct(currentTheme, customAccent, withCta);
+    }
+
+    themeBtns.forEach(b => b.addEventListener("click", () => {
+      currentTheme = b.dataset.theme;
+      updateUI();
+    }));
+    colorPicker.addEventListener("input", () => { customAccent = colorPicker.value.toLowerCase(); updateUI(); });
+    hexInput.addEventListener("input", () => {
+      const v = hexInput.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(v)) { customAccent = v.toLowerCase(); updateUI(); }
+    });
+    document.querySelectorAll(".swatch").forEach(s => s.addEventListener("click", () => {
+      customAccent = s.dataset.hex.toLowerCase();
+      updateUI();
+    }));
+    document.getElementById("resetColorBtn").addEventListener("click", () => { customAccent = ""; updateUI(); });
+    ctaToggle.addEventListener("change", updateUI);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(cliCmd.textContent);
+      const btn = document.getElementById("copyBtn");
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = "Copy Command"; }, 1400);
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>

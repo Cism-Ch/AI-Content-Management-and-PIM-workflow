@@ -281,49 +281,29 @@ def extract_coloris(long_content: str, product_name: str = "", keywords: str = "
 
 def convert_weight_to_kg(weight_str: str, group: str = "appliance") -> str:
     """
-    Normalise une chaîne représentant le poids.
-    Si la valeur est en grammes, elle est convertie en kilogrammes (kg).
-    Si la valeur est déjà en kg, elle est normalisée en kg.
-    Utilise le groupe ('tech' ou 'appliance') pour lever les ambiguïtés en l'absence d'unité.
+    Normalisation optionnelle et strictement basée sur l'unité explicite (V4.4).
+    Ne devine jamais un nombre sans unité et ne corrompt pas les poids multi-blocs (ex. split AC).
     """
     if not weight_str:
         return ""
-    w_clean = weight_str.lower().replace("\xa0", " ").strip()
-    if any(x in w_clean for x in ["non applicable", "not applicable", "n/a", "none", "sans"]):
+    w_clean = str(weight_str).lower().replace("\xa0", " ").strip()
+    if any(x in w_clean for x in ["non applicable", "not applicable", "n/a", "none", "sans", "non communiqué", "non communique"]):
         return ""
-    num_match = re.search(r'(\d+(?:[.,]\d+)?)', w_clean)
-    if not num_match:
-        return weight_str
-    val_str = num_match.group(1).replace(",", ".")
-    try:
-        val = float(val_str)
-    except ValueError:
-        return weight_str
-    
-    # 1. Unité explicite kg
-    if re.search(r'\b(kg|kilo|kilogramme|kilogrammes|kilogram|kilograms)\b', w_clean):
-        val_kg_str = f"{val:.3f}".rstrip('0').rstrip('.')
-        return f"{val_kg_str} kg"
-        
-    # 2. Unité explicite g
-    if re.search(r'\b(g|gr|gramme|grammes|gram|grams)\b', w_clean) or (w_clean.endswith("g") and not w_clean.endswith("kg")):
+    if "/" in w_clean or "+" in w_clean:
+        return ""
+    nums = re.findall(r"-?\d+(?:[.,]\d+)?", w_clean)
+    if len(nums) != 1:
+        return ""
+    val = float(nums[0].replace(",", "."))
+    if val <= 0:
+        return ""
+    if re.search(r"(?:\d|\s)(kg|kilo|kilogramme|kilogrammes|kilogram|kilograms)\b", w_clean):
+        val_kg = val
+    elif re.search(r"(?:\d|\s)(g|gr|gramme|grammes|gram|grams)\b", w_clean) or (w_clean.endswith("g") and not w_clean.endswith("kg")):
         val_kg = val / 1000.0
-        val_kg_str = f"{val_kg:.3f}".rstrip('0').rstrip('.')
-        return f"{val_kg_str} kg"
-        
-    # 3. Pas d'unité spécifiée (heuristique intelligente selon le groupe)
-    if group == "tech":
-        if val >= 2.0:
-            val_kg = val / 1000.0
-        else:
-            val_kg = val
     else:
-        if val >= 1000.0:
-            val_kg = val / 1000.0
-        else:
-            val_kg = val
-            
-    val_kg_str = f"{val_kg:.3f}".rstrip('0').rstrip('.')
+        return ""
+    val_kg_str = f"{val_kg:.3f}".rstrip("0").rstrip(".")
     return f"{val_kg_str} kg"
 
 

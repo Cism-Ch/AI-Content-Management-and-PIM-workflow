@@ -1,0 +1,303 @@
+{
+  "template_version": "4.4",
+  "schema_version": "4.4",
+  "product_type": "tech",
+  "template_group": "TECH",
+  "energy_rating": "Class B (EU EPREL)",
+  "generation_metadata": {
+    "generated_date": "2026-11-28",
+    "confidence_level": "high",
+    "language": "en",
+    "store_name": "Official Store",
+    "city": "",
+    "currency": "USD",
+    "editorial_formula": {
+      "preset": "standard",
+      "target_words_min": 450,
+      "target_words_max": 650,
+      "target_sentences": 41,
+      "target_transitions": 15,
+      "sections_count": 3,
+      "paragraphs_per_section": 2,
+      "rationale": "Standard product sheet (450-650 editorial words, 3 H2 x 2 paragraphs, ~15/41 transitions)."
+    }
+  },
+  "metadata": {
+    "target_brand": "Nordic",
+    "target_model": "Nova X5",
+    "generation_date": "2026-11-28"
+  },
+  "product_identity": {
+    "brand": "Nordic",
+    "commercial_name": "Nova X5",
+    "series": "Nova Series",
+    "category": "smartphone",
+    "sub_category": "5g-smartphone",
+    "status": "available"
+  },
+  "model_numbers": {
+    "primary_sku": "ND-NX5G",
+    "regional_variant": "Global / International (Dual SIM + eSIM)",
+    "disambiguation_notes": "Global 5G model ND-NX5G with non-Cartesian RAM/Storage color pairings.",
+    "verification_sources": [
+      {
+        "name": "Nordic Official Store",
+        "url": "https://example.com/nordic/nova-x5"
+      }
+    ]
+  },
+  "sourcing": {
+    "specs_sources": [
+      {
+        "name": "Nordic Official Store",
+        "url": "https://example.com/nordic/nova-x5"
+      },
+      {
+        "name": "Technical Specifications Search",
+        "url": "https://www.google.com/search?q=Nordic+Nova+X5+specifications"
+      }
+    ],
+    "pricing_reference": "Manufacturer MSRP",
+    "official_sku": "ND-NX5G"
+  },
+  "colors": {
+    "standard": ["Obsidian Black", "Silver Mist"],
+    "exclusive": ["Cobalt Online Edition"],
+    "default": "Obsidian Black"
+  },
+  "paired_variants": [
+    {
+      "color": "Obsidian Black",
+      "color_code": "BLACK",
+      "ram": "8 GB",
+      "storage": "128 GB",
+      "price": "449",
+      "stock": "15",
+      "sku_suffix": "128GB-8GB-BLACK"
+    },
+    {
+      "color": "Obsidian Black",
+      "color_code": "BLACK",
+      "ram": "12 GB",
+      "storage": "256 GB",
+      "price": "519",
+      "stock": "12",
+      "sku_suffix": "256GB-12GB-BLACK"
+    },
+    {
+      "color": "Silver Mist",
+      "color_code": "SILVER",
+      "ram": "12 GB",
+      "storage": "256 GB",
+      "price": "519",
+      "stock": "10",
+      "sku_suffix": "256GB-12GB-SILVER"
+    }
+  ],
+  "key_specifications": {
+    "processor": "Qualcomm Snapdragon 7s Gen 3",
+    "processor_ghz": "2.5 GHz Octa-Core",
+    "screen_size": "6.67 inches",
+    "screen_technology": "AMOLED 120Hz",
+    "screen_resolution": "2400 x 1080 pixels (FHD+)",
+    "battery_capacity": "5500 mAh",
+    "ram_options": ["8 GB", "12 GB"],
+    "storage_options": ["128 GB", "256 GB"],
+    "ram_extension": "Up to 8 GB virtual RAM",
+    "os": "Android 15",
+    "os_skin": "NordicOS 4.0",
+    "camera_main": "50 MP OIS f/1.8",
+    "camera_selfie": "16 MP f/2.2",
+    "audio_config": "Dual stereo speakers",
+    "audio_tech": "Dolby Atmos",
+    "connectivity_nfc": "Yes (NFC)",
+    "navigation_gps": "GPS, GLONASS, Galileo, BeiDou",
+    "card_slot": "Dual Nano-SIM + eSIM",
+    "charging_wired": "67W USB-C fast charging",
+    "dimensions": "161.8 x 74.9 x 7.9 mm",
+    "weight": "192 g"
+  },
+  "woocommerce_csv": {
+    "ID": "",
+    "Type": "variable",
+    "SKU": "ND-NX5G",
+    "Name": "Nordic Nova X5 5G",
+    "Published": "1",
+    "Visibility in catalog": "visible",
+    "In stock?": "1",
+    "Stock": "10",
+    "Regular price": "449",
+    "Categories": "Electronics > Smartphones > Nordic, Electronics > Smartphones",
+    "Tags": "Nordic, Nova X5, Nova Series, Smartphone, Android 15, 5G, AMOLED 120Hz, 50MP OIS, 5500mAh, Snapdragon 7s Gen 3, IP65, Official Store",
+    "Attribute 1 name": "Color",
+    "Attribute 1 value(s)": "Obsidian Black, Silver Mist",
+    "Attribute 1 default": "Obsidian Black",
+    "Attribute 1 visible": "1",
+    "Attribute 1 global": "1",
+    "Attribute 2 name": "Storage",
+    "Attribute 2 value(s)": "128 GB, 256 GB",
+    "Attribute 2 default": "128 GB",
+    "Attribute 2 visible": "1",
+    "Attribute 2 global": "1",
+    "Attribute 3 name": "RAM",
+    "Attribute 3 value(s)": "8 GB, 12 GB",
+    "Attribute 3 default": "8 GB",
+    "Attribute 3 visible": "1",
+    "Attribute 3 global": "1",
+    "Attribute 4 name": "Weight",
+    "Attribute 4 value(s)": "0.192 kg",
+    "Attribute 4 default": "0.192 kg",
+    "Attribute 4 visible": "1",
+    "Attribute 4 global": "1",
+    "Attribute 5 name": "Network",
+    "Attribute 5 value(s)": "5G",
+    "Attribute 5 default": "5G",
+    "Attribute 5 visible": "1",
+    "Attribute 5 global": "1"
+  },
+  "short_description": {
+    "title_format": "Nordic Nova X5 : 120Hz AMOLED and 5500 mAh Battery",
+    "brand_line": "Nordic Nova X5 : Balanced 5G Performance for Daily Work",
+    "teaser": "The Nordic Nova X5 pairs a 6.67-inch 120Hz AMOLED panel with a 5500 mAh battery, Snapdragon 7s Gen 3 chip, and 50 MP OIS main camera.",
+    "features": [
+      {"feature": "6.67-inch 120Hz AMOLED", "benefit": "Smooth scrolling and sharp FHD+ readability outdoors"},
+      {"feature": "Snapdragon 7s Gen 3", "benefit": "Responsive multitasking with 8 GB or 12 GB RAM"},
+      {"feature": "50 MP OIS Camera", "benefit": "Stabilized photos in daylight and low-light scenes"},
+      {"feature": "5500 mAh & 67W Charge", "benefit": "All-day battery runtime with rapid USB-C top-ups"}
+    ],
+    "slogan_final": "Nordic Nova X5 — Reliable 5G endurance built for daily productivity.",
+    "seo": {
+      "meta_title": "Buy Nordic Nova X5 (8GB/128GB) | Official Store",
+      "meta_description": "Order the Nordic Nova X5 5G featuring a 120Hz AMOLED display, Snapdragon 7s Gen 3 processor, 50 MP OIS camera, and 5500 mAh battery.",
+      "keywords": "Nordic Nova X5, 5G smartphone, AMOLED 120Hz, 5500 mAh"
+    }
+  },
+  "long_description": {
+    "seo": {
+      "focus_keyword": "Nordic Nova X5",
+      "lsi_keywords": [
+        "Nordic Nova X5 5G",
+        "Snapdragon 7s Gen 3 smartphone",
+        "6.67 inch 120Hz AMOLED",
+        "5500 mAh battery 67W charge",
+        "50 MP OIS camera phone",
+        "Android 15 5G handset"
+      ],
+      "meta_title": "Nordic Nova X5 256GB: 120Hz AMOLED & 5500 mAh | Official Store",
+      "meta_description": "Discover the Nordic Nova X5 with 6.67-inch 120Hz AMOLED screen, Snapdragon 7s Gen 3 chip, 50 MP OIS sensor, and 67W fast charging."
+    },
+    "h1": "Nordic Nova X5 : 120Hz AMOLED Display, Snapdragon 7s Gen 3 and 5500 mAh Battery",
+    "experience_box": {
+      "box_title": "Daily Usage Highlights",
+      "items": [
+        {"feature": "Fluid 120Hz AMOLED Screen", "benefit": "Crisp 2400 x 1080 text and smooth app animations"},
+        {"feature": "Balanced 5G Platform", "benefit": "Stable responsiveness across messaging, browsing, and streaming"},
+        {"feature": "Optical Image Stabilization", "benefit": "Reduced hand shake on evening photos and handheld video"},
+        {"feature": "67W Fast USB-C Charging", "benefit": "Quick energy recovery between busy workday sessions"}
+      ]
+    },
+    "intro_paragraph": "The Nordic Nova X5 targets users seeking dependable mid-range 5G performance for everyday tasks. It combines a bright 6.67-inch 120Hz AMOLED display with a 5500 mAh high-density battery. Furthermore, the Qualcomm Snapdragon 7s Gen 3 processor handles daily apps smoothly without overheating. In addition, its 50 MP main camera uses optical stabilization to preserve detail in dim rooms. Therefore, this handset balances screen comfort, steady multitasking, and long runtime cleanly.",
+    "sections": [
+      {
+        "h2_title": "Fluid 120Hz AMOLED Display and Ergonomic Build",
+        "paragraphs": [
+          "The 6.67-inch AMOLED screen delivers a sharp 2400 x 1080 pixel resolution for reading and video. Its 120Hz refresh rate keeps feeds and menus responsive during fast swipes. Peak brightness reaches 1200 nits for clear visibility under direct sunlight. Moreover, Corning Gorilla Glass 5 shields the front panel against everyday pocket scratches. High-frequency PWM dimming reduces eye strain during late-night reading sessions. Consequently, long hours of streaming or document review remain comfortable.",
+          "The chassis measures 7.9 mm thin and weighs just 192 grams for easy one-handed handling. Matte polycarbonate back panels resist smudges throughout busy commutes. The frame also carries an IP65 rating against dust and light rain splashes. Tactile side keys sit naturally beneath the thumb for quick wake controls. Additionally, an under-display optical fingerprint reader unlocks the phone reliably. Overall, the physical design favors practical durability over fragile gloss."
+        ]
+      },
+      {
+        "h2_title": "Snapdragon 7s Gen 3 Performance and 50 MP OIS Imaging",
+        "paragraphs": [
+          "Inside, the 4nm Snapdragon 7s Gen 3 chipset runs eight cores up to 2.5 GHz. Paired with 8 GB or 12 GB of LPDDR4X RAM, switching between heavy tabs stays brisk. Fast UFS 2.2 storage in 128 GB or 256 GB keeps app launches short. Meanwhile, a graphite cooling layer dissipates heat steadily during navigation or casual gaming. Android 15 with NordicOS 4.0 keeps menus clean and organized. Thus, the platform stays predictable across demanding workday schedules.",
+          "Photography centers on a 50 MP f/1.8 main sensor backed by optical image stabilization. Daylight shots show balanced dynamic range and natural color tones across buildings and foliage. At dusk, multi-frame night processing limits grain while preserving sharp outlines. An 8 MP ultra-wide lens captures group photos and wider urban scenes with ease. On the front, the 16 MP camera supports clear 1080p video calls. In addition, rear 4K recording at 30 fps keeps travel clips steady."
+        ]
+      },
+      {
+        "h2_title": "5500 mAh Battery Endurance and Modern Connectivity",
+        "paragraphs": [
+          "A generous 5500 mAh battery easily powers a full day of mixed 5G usage. Light users can stretch runtime comfortably into a second day before recharging. When power runs low, 67W wired USB-C charging restores half capacity in under 25 minutes. Smart charge scheduling slows overnight topping to protect long-term cell health. Because thermal sensors monitor current continuously, charging stays cool and safe. As a result, battery anxiety stays minimal during long trips.",
+          "Connectivity covers global 5G bands alongside Dual Nano-SIM and integrated eSIM support. Wi-Fi 6 and Bluetooth 5.3 provide fast home downloads and stable wireless audio links. Integrated NFC enables tap-to-pay checkout and rapid transit card scanning. Dual stereo speakers tuned with Dolby Atmos deliver clear voices for podcasts and meetings. Accurate multi-band GPS locks onto routes quickly in dense city streets. Finally, the Nordic Nova X5 covers every essential modern standard reliably."
+        ]
+      }
+    ],
+    "full_specs": {
+      "header": {
+        "title": "Technical Specifications : Nordic Nova X5",
+        "subtitle": "Hardware specifications of the Nordic Nova X5."
+      },
+      "sections": [
+        {
+          "name": "Design & Physical",
+          "rows": [
+            {"label": "Dimensions", "valeur": "161.8 x 74.9 x 7.9 mm"},
+            {"label": "Weight", "valeur": "192 g"},
+            {"label": "Materials", "valeur": "Glass front (Gorilla Glass 5), matte polycarbonate frame and back"},
+            {"label": "Ingress Protection", "valeur": "IP65 dust and splash resistant"},
+            {"label": "Colors", "valeur": "Obsidian Black, Silver Mist"}
+          ]
+        },
+        {
+          "name": "Display",
+          "rows": [
+            {"label": "Size", "valeur": "6.67 inches"},
+            {"label": "Technology", "valeur": "AMOLED"},
+            {"label": "Resolution", "valeur": "2400 x 1080 pixels (FHD+)"},
+            {"label": "Refresh Rate", "valeur": "120Hz adaptive"},
+            {"label": "Peak Brightness", "valeur": "1200 nits"},
+            {"label": "Protection", "valeur": "Corning Gorilla Glass 5"}
+          ]
+        },
+        {
+          "name": "Performance",
+          "rows": [
+            {"label": "Processor (SoC)", "valeur": "Qualcomm Snapdragon 7s Gen 3 (4nm)"},
+            {"label": "CPU / GPU", "valeur": "Octa-Core up to 2.5 GHz / Adreno 710"},
+            {"label": "RAM", "valeur": "8 GB / 12 GB LPDDR4X"},
+            {"label": "Storage (ROM)", "valeur": "128 GB / 256 GB UFS 2.2"}
+          ]
+        },
+        {
+          "name": "Photo, Video & Audio",
+          "rows": [
+            {"label": "Main Camera", "valeur": "50 MP, f/1.8, OIS"},
+            {"label": "Ultra-Wide", "valeur": "8 MP, f/2.2, 118°"},
+            {"label": "Front Camera", "valeur": "16 MP, f/2.2"},
+            {"label": "Video", "valeur": "4K@30fps rear, 1080p@30fps front"},
+            {"label": "Audio", "valeur": "Dual stereo speakers, Dolby Atmos"}
+          ]
+        },
+        {
+          "name": "Battery & Charging",
+          "rows": [
+            {"label": "Capacity", "valeur": "5500 mAh Li-Po"},
+            {"label": "Wired Charging", "valeur": "67W USB-C Power Delivery"},
+            {"label": "Wireless Charging", "valeur": "Not supported"}
+          ]
+        },
+        {
+          "name": "Connectivity & OS",
+          "rows": [
+            {"label": "Networks", "valeur": "5G / 4G LTE / 3G / 2G"},
+            {"label": "Wireless", "valeur": "Wi-Fi 6, Bluetooth 5.3, NFC"},
+            {"label": "Navigation", "valeur": "GPS, GLONASS, Galileo, BeiDou"},
+            {"label": "SIM", "valeur": "Dual Nano-SIM + eSIM"},
+            {"label": "Software", "valeur": "Android 15 (NordicOS 4.0)"}
+          ]
+        }
+      ],
+      "footer": {
+        "sources": [
+          {"name": "Nordic Official Store", "url": "https://example.com/nordic/nova-x5"},
+          {"name": "Generic Web Search", "url": "https://www.google.com/search?q=Nordic+Nova+X5"},
+          {"name": "Technical Specifications Search", "url": "https://www.google.com/search?q=Nordic+Nova+X5+specifications"}
+        ],
+        "disclaimer": "Specifications Disclaimer: Technical specifications and product visuals are provided for informational purposes based on official manufacturer documentation. Minor variations may occur depending on production batches and regional models. Please verify your selected configuration before completing your order."
+      }
+    }
+  },
+  "sources": [
+    {"name": "Nordic Official Store", "url": "https://example.com/nordic/nova-x5"},
+    {"name": "Generic Web Search", "url": "https://www.google.com/search?q=Nordic+Nova+X5"},
+    {"name": "Technical Specifications Search", "url": "https://www.google.com/search?q=Nordic+Nova+X5+specifications"}
+  ]
+}
