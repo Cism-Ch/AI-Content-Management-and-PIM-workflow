@@ -9,16 +9,32 @@ env/
 venv/
 ENV/
 
-# Outputs & Generated HTML packs (compiled locally)
+# Product Catalog Data & Store Pricing (local business data — never committed)
+product-data/
+Pricing/*
+!Pricing/Template-prix-gamme-fcfa.csv
+Categories_produits_du_store.csv
+
+# Outputs, Compiled HTML packs, Audit reports & Build archives
+output/
 products/
 products-appliance/
 products-gaming/
 Exports/
+hyperboles-*.md
+*.zip
 *.tmp
 *.log
+
+# Skill Package Isolation Safety Net (keep skill folder clean)
+agensi-woocommerce-pim-skill/output/
+agensi-woocommerce-pim-skill/product-data/
+ai-content-management-and-pim-skill/output/
+ai-content-management-and-pim-skill/product-data/
 
 # Environment & Local secrets
 .env
 .env.local
+.env.*.local
 .DS_Store
 Thumbs.db
