@@ -52,9 +52,11 @@ Demande produit / Fichier catalogue (CSV, XLSX, JSON)
 ```
 
 ### Ce que le skill produit
-- **JSON Parents certifiés** (`product-data/<marque>/<slug>.json`) : source de vérité structurée.
-- **Descriptions HTML responsive** (`long-<slug>.html` + `short-<slug>.html`) : CSS inline compatible WooCommerce, tableau complet `full_specs` intégré dans le HTML long (aucun fichier `specs-*.html` séparé).
-- **CSV d'import WooCommerce Parent-Enfant** (`woocommerce-import.csv`) : 1 ligne `variable` (parent) + N lignes `variation` (enfants strictement issus de `paired_variants`), ou `simple`, avec **0 doublon de SKU**.
+- **JSON Parents certifiés** (`<WORKSPACE_DIR>/product-data/<marque>/<slug>.json`) : source de vérité structurée.
+- **Descriptions HTML responsive** (`<WORKSPACE_DIR>/output/<lot>/compiled/<slug>/long-<slug>.html` + `short-<slug>.html`) : CSS inline compatible WooCommerce, tableau complet `full_specs` intégré dans le HTML long (aucun fichier `specs-*.html` séparé).
+- **CSV d'import WooCommerce Parent-Enfant** (`<WORKSPACE_DIR>/output/<lot>/woocommerce-import.csv`) : 1 ligne `variable` (parent) + N lignes `variation` (enfants strictement issus de `paired_variants`), ou `simple`, avec **0 doublon de SKU**.
+
+> **Isolation stricte `<SKILL_DIR>` vs `<WORKSPACE_DIR>`** : Ne jamais écrire `product-data/` ni `output/` à l'intérieur du dossier d'installation du skill (`<SKILL_DIR>`). Conserver également un nom de dossier technique en kebab-case sans espace (`ai-content-management-and-pim-skill`) pour éviter toute erreur de guillemets en ligne de commande.
 
 ---
 

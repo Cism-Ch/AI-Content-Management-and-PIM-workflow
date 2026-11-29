@@ -28,6 +28,7 @@ For the complete indexed technical reference manual (schemas, CLI options, attri
    - Source 3: `Technical Specifications Search` / `Recherche Spécialisée IA` (`https://www.google.com/search?q=[Brand]+[Model]+specifications`)
 8. **Unit-by-Unit Copywriting**: Never use scripts to procedurally generate marketing paragraphs. Author each model's copy individually for natural, factual prose.
 9. **Optional Product Weight (No Category Min/Max Ranges)**: Product weight is **strictly optional** and **no hardcoded category min/max bounds** are enforced. See [Weight Policy & E-Commerce Complexity](#weight-policy--e-commerce-complexity) below.
+10. **Strict Skill vs. Workspace Isolation**: Always save generated `product-data/` JSONs, compiled HTML packs (`output/`), and WooCommerce CSVs inside the **user's active project/workspace directory** — **never** inside `<SKILL_DIR>` (the skill installation folder). Keep `<SKILL_DIR>` clean and read-only for distribution (and use a space-free kebab-case folder name such as `ai-content-management-and-pim-skill` to avoid CLI quoting errors).
 
 ---
 
@@ -113,7 +114,7 @@ Extract these from the user prompt if provided; otherwise apply the neutral defa
 | Wearable (Smartwatch, Fitness Band) | `Template_Pack_wearable.json` | `TECH` |
 | Home Appliance / HVAC / Cooling | `Template_Pack_appliance.json` | `APPLIANCE` |
 
-3. **Save the Parent Product JSON** in your working directory (e.g., `product-data/<brand>/<slug>.json`) with `"template_version": "4.4"` and `"schema_version": "4.4"`.
+3. **Save the Parent Product JSON** in the **user's project workspace** (e.g., `<WORKSPACE_DIR>/product-data/<brand>/<slug>.json` — never inside `<SKILL_DIR>`) with `"template_version": "4.4"` and `"schema_version": "4.4"`.
 
 ---
 
