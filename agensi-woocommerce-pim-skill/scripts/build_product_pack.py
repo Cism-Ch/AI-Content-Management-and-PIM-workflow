@@ -25,8 +25,10 @@ Usage:
 import argparse
 import html as html_lib
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote_plus, urlparse
@@ -42,7 +44,29 @@ import theme_registry  # noqa: E402
 
 MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
 SAFE_SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
-SAFE_WIDTH_RE = re.compile(r"^\d{1,3}(?:\.\d+)?%$")
+SAFE_WIDTH_RE = re.compile(r"^(?:100(?:\.0+)?|[1-9]\d?(?:\.\d+)?)%$")
+FORBIDDEN_THIRD_PARTY_DOMAINS = (
+    "gsmarena.com",
+    "lesnumeriques.com",
+    "frandroid.com",
+    "kimovil.com",
+    "versus.com",
+    "nanoreview.net",
+)
+
+
+def atomic_write_text(target: Path, content: str, encoding: str = "utf-8") -> None:
+    """Atomically write text to target using a same-directory temporary file."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=target.suffix or ".tmp", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding=encoding, newline="") as fw:
+            fw.write(content)
+        os.replace(tmp_name, target)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
 
 DEFAULT_DISCLAIMER_EN = (
     "Specifications Disclaimer: Technical specifications and product visuals are provided for informational "
@@ -77,11 +101,11 @@ def esc_comment(value: Any) -> str:
 
 
 def sanitize_url(url: Any, allow_hash: bool = False, fallback: str = "#") -> str:
-    """Allow only safe http(s) URLs (or '#' when allow_hash=True) and escape for href attributes."""
+    """Allow only safe http(s) URLs (no backslashes, credentials, control chars) and escape for href attributes."""
     raw = str(url or "").strip()
     if allow_hash and raw == "#":
         return "#"
-    if not raw or any(ch in raw for ch in ('"', "'", "<", ">", " ", "\t", "\r", "\n")):
+    if not raw or any(ch in raw for ch in ('"', "'", "<", ">", "\\", " ", "\t", "\r", "\n")):
         return fallback
     if any(ord(ch) < 32 for ch in raw):
         return fallback
@@ -89,7 +113,14 @@ def sanitize_url(url: Any, allow_hash: bool = False, fallback: str = "#") -> str
         parsed = urlparse(raw)
     except ValueError:
         return fallback
-    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or "." not in parsed.netloc:
+    host = (parsed.hostname or "").lower()
+    if (
+        parsed.scheme.lower() not in ("http", "https")
+        or not host
+        or "." not in host
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
         return fallback
     return esc_attr(raw)
 
@@ -397,9 +428,11 @@ def render_specs_table_html(specs_obj: Dict[str, Any], group: str, lang: str, t:
         default_headers = ["Spécifications", "Caractéristique", "Détails"] if lang == "fr" else ["Specifications", "Feature", "Details"]
 
     raw_widths = specs_obj.get("column_widths", default_widths)
+    if not isinstance(raw_widths, list) or len(raw_widths) != 3:
+        raw_widths = default_widths
     col_widths = [
         str(w).strip() if SAFE_WIDTH_RE.match(str(w).strip()) else dw
-        for w, dw in zip(raw_widths if isinstance(raw_widths, list) else default_widths, default_widths)
+        for w, dw in zip(raw_widths, default_widths)
     ]
     raw_headers = specs_obj.get("column_headers", default_headers)
     col_headers = raw_headers if isinstance(raw_headers, list) and len(raw_headers) == 3 else default_headers
@@ -422,19 +455,19 @@ def render_specs_table_html(specs_obj: Dict[str, Any], group: str, lang: str, t:
         )
     out.extend(["            </tr>", "        </thead>", "        <tbody>"])
 
-    total_sec = len(sections)
-    for sec_idx, sec in enumerate(sections):
+    valid_sections = []
+    for sec in sections:
         if not isinstance(sec, dict):
             continue
-        sec_name = esc_text(str(sec.get("name", "")).strip())
-        rows = sec.get("rows", [])
-        if not rows:
-            continue
+        dict_rows = [r for r in (sec.get("rows") or []) if isinstance(r, dict)]
+        if dict_rows:
+            valid_sections.append((esc_text(str(sec.get("name", "")).strip()), dict_rows))
+
+    total_sec = len(valid_sections)
+    for sec_idx, (sec_name, rows) in enumerate(valid_sections):
         rowspan = len(rows)
         border_top = f" border-top: {sec_border};" if sec_idx > 0 else ""
         for r_idx, row in enumerate(rows):
-            if not isinstance(row, dict):
-                continue
             label = esc_text(str(row.get("label", "")).strip())
             val = esc_text(sanitize_value(row.get("valeur") if "valeur" in row else row.get("value", ""), lang))
             bg = "#ffffff" if r_idx % 2 == 0 else t["row_alt"]
@@ -467,7 +500,10 @@ def _collect_sources(data: Dict[str, Any], full_specs: Dict[str, Any], brand: st
     ):
         for s in src_list or []:
             if isinstance(s, dict):
-                safe_url = sanitize_url(s.get("url", ""), allow_hash=False, fallback="")
+                raw_u = str(s.get("url", "")).strip()
+                if any(dom in raw_u.lower() for dom in FORBIDDEN_THIRD_PARTY_DOMAINS):
+                    continue
+                safe_url = sanitize_url(raw_u, allow_hash=False, fallback="")
                 name = str(s.get("name", "")).strip()
                 if safe_url and not any(safe_url == c["url"] for c in candidates):
                     candidates.append({"name": name or "Source", "url": safe_url})
@@ -563,7 +599,7 @@ def build_long_html(
     # Sources & disclaimer
     sources = _collect_sources(data, full_specs_meta if isinstance(full_specs_meta, dict) else specs_obj, brand, full_model, lang)
     sources_links = " &bull;\n      ".join(
-        f'<a href="{s["url"]}" rel="noopener noreferrer" style="color: {t["accent_text"]}; text-decoration: none; margin: 0 8px;">{esc_text(s["name"])}</a>'
+        f'<a href="{s["url"]}" target="_blank" rel="noopener noreferrer" style="color: {t["accent_text"]}; text-decoration: none; margin: 0 8px;">{esc_text(s["name"])}</a>'
         for s in sources
     )
     sources_label = "Sources & Crédibilité" if lang == "fr" else "Sources & Verification"
@@ -700,8 +736,8 @@ def main() -> None:
         print("[ERROR] Output path escapes target directory.", file=sys.stderr)
         sys.exit(1)
 
-    short_path.write_text(short_html, encoding="utf-8")
-    long_path.write_text(long_html, encoding="utf-8")
+    atomic_write_text(short_path, short_html, encoding="utf-8")
+    atomic_write_text(long_path, long_html, encoding="utf-8")
 
     print(f"[OK] Generated {short_path}")
     print(f"[OK] Generated {long_path} (group={group.upper()}, theme={t_tokens['name']}, accent={t_tokens['accent']}, cta={'ON' if eff_cta else 'OFF'})")

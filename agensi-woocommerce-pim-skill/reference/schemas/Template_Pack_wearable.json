@@ -11,6 +11,9 @@
     "store_name": "{{STORE_NAME}}",
     "city": "{{CITY}}",
     "currency": "{{CURRENCY}}",
+    "default_stock": "10",
+    "sku_nomenclature": "[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]",
+    "enable_extra_attributes": false,
     "editorial_formula": {
       "preset": "standard",
       "target_words_min": 450,
@@ -68,7 +71,7 @@
       "ram": "",
       "storage": "",
       "price": "{{PRICE}}",
-      "stock": "10",
+      "stock": "",
       "sku_suffix": ""
     }
   ],
@@ -80,7 +83,11 @@
     "os": "",
     "connectivity_nfc": "",
     "dimensions": "",
-    "weight": ""
+    "weight": "",
+    "connectivity_bluetooth": "",
+    "water_resistance": "",
+    "gps": "",
+    "nfc": ""
   },
   "woocommerce_csv": {
     "ID": "",
@@ -90,7 +97,7 @@
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
-    "Stock": "10",
+    "Stock": "",
     "Regular price": "{{PRICE}}",
     "Categories": "High-Tech > Montres Connectées > [MARQUE]",
     "Tags": "[MARQUE], [MODELE], Montre connectée, Smartwatch, Suivi Santé, [ECRAN_TECH], [BATTERIE_MAH], [ETANCHEITE], {{CITY}}, {{STORE_NAME}}",
@@ -101,9 +108,9 @@
     "Attribute 1 global": "1",
     "Attribute 4 name": "",
     "Attribute 4 value(s)": "",
-    "Attribute 4 default": "0.XXX kg",
-    "Attribute 4 visible": "1",
-    "Attribute 4 global": "1"
+    "Attribute 4 default": "",
+    "Attribute 4 visible": "0",
+    "Attribute 4 global": "0"
   },
   "short_description": {
     "title_format": "[MARQUE] [MODELE] : TAGLINE",
@@ -189,7 +196,124 @@
       }
     ],
     "full_specs": {
+      "header": {
+        "title": "Fiche Technique : [MARQUE] [MODELE]",
+        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+      },
+      "sections": [
+        {
+          "name": "Design & Boîtier",
+          "rows": [
+            {
+              "label": "Dimensions",
+              "valeur": ""
+            },
+            {
+              "label": "Poids",
+              "valeur": ""
+            },
+            {
+              "label": "Matériaux & Bracelet",
+              "valeur": ""
+            },
+            {
+              "label": "Étanchéité",
+              "valeur": ""
+            },
+            {
+              "label": "Coloris",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Écran",
+          "rows": [
+            {
+              "label": "Taille",
+              "valeur": ""
+            },
+            {
+              "label": "Technologie",
+              "valeur": ""
+            },
+            {
+              "label": "Définition",
+              "valeur": ""
+            },
+            {
+              "label": "Protection",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Santé & Sport",
+          "rows": [
+            {
+              "label": "Capteurs santé",
+              "valeur": ""
+            },
+            {
+              "label": "Modes sportifs",
+              "valeur": ""
+            },
+            {
+              "label": "GPS / GNSS",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Batterie & Charge",
+          "rows": [
+            {
+              "label": "Capacité",
+              "valeur": ""
+            },
+            {
+              "label": "Autonomie",
+              "valeur": ""
+            },
+            {
+              "label": "Charge",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Connectivité & Système",
+          "rows": [
+            {
+              "label": "Bluetooth / Wi-Fi / NFC",
+              "valeur": ""
+            },
+            {
+              "label": "Système",
+              "valeur": ""
+            },
+            {
+              "label": "Compatibilité smartphone",
+              "valeur": ""
+            }
+          ]
+        }
+      ],
       "footer": {
+        "sources": [
+          {
+            "name": "{{BRAND}} Official Store",
+            "url": ""
+          },
+          {
+            "name": "Generic Web Search",
+            "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}"
+          },
+          {
+            "name": "Technical Specifications Search",
+            "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}+specifications"
+          }
+        ],
         "disclaimer": "Specifications Disclaimer: Technical specifications and product visuals are provided for informational purposes based on official manufacturer documentation. Minor variations may occur depending on production batches and regional models. Please verify your selected configuration before completing your order."
       }
     },

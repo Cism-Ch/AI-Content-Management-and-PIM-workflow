@@ -59,10 +59,12 @@ def main() -> None:
     parser.add_argument("--accent-color", default=None, help="Override brand accent hex color (#RRGGBB).")
     parser.add_argument("--with-cta", action="store_true", help="Enable bottom CTA buttons in compiled HTML.")
     parser.add_argument("--no-cta", action="store_true", help="Disable bottom CTA buttons in compiled HTML.")
+    parser.add_argument("--default-stock", default=None, help="Default stock per variant if unspecified (default: '10').")
+    parser.add_argument("--enable-extra-attributes", action="store_true", help="Include user-requested Attribute 4+ columns in CSV export.")
     parser.add_argument("--required-tags", default="", help="Optional comma-separated mandatory WooCommerce tags.")
     parser.add_argument("--taxonomy-csv", default="", help="Optional store categories CSV to verify taxonomy paths.")
     parser.add_argument("--strict-data", action="store_true", help="Treat validate_product_data.py warnings as fatal errors.")
-    parser.add_argument("--max-long-pct", type=float, default=0.0, help="Max % of sentences >20 words (default: 0.0).")
+    parser.add_argument("--max-long-pct", type=float, default=0.0, help="Max percentage of sentences >20 words (default: 0.0).")
     args = parser.parse_args()
 
     inp = Path(args.input)
@@ -151,6 +153,10 @@ def main() -> None:
         cmd_s5.append("--with-cta")
     elif args.no_cta:
         cmd_s5.append("--no-cta")
+    if args.default_stock is not None:
+        cmd_s5.extend(["--default-stock", str(args.default_stock)])
+    if args.enable_extra_attributes:
+        cmd_s5.append("--enable-extra-attributes")
     if args.taxonomy_csv:
         cmd_s5.extend(["--taxonomy-csv", args.taxonomy_csv])
     if not run_step("STEP 5/6 — HTML Compilation & Parent-Child WooCommerce CSV Build", cmd_s5):

@@ -195,6 +195,15 @@
         <button id="resetColorBtn" class="btn-ghost" type="button">Reset Theme Color</button>
       </div>
 
+      <div class="color-bar" style="margin-top: 10px;">
+        <strong>Default Stock:</strong>
+        <input id="stockInput" class="hex-input" style="width: 72px;" type="number" min="0" step="1" value="10" aria-label="Default stock" />
+        <label class="toggle-pill" style="padding: 4px 10px;">
+          <input id="extraAttrToggle" type="checkbox" />
+          <span id="extraAttrLabel">Extra Attributes (Attr 4+): OFF</span>
+        </label>
+      </div>
+
       <p id="themeDesc" class="desc-note"></p>
 
       <div class="cmd-box">
@@ -425,6 +434,9 @@
     const hexInput = document.getElementById("hexInput");
     const ctaToggle = document.getElementById("ctaToggle");
     const ctaLabel = document.getElementById("ctaLabel");
+    const stockInput = document.getElementById("stockInput");
+    const extraAttrToggle = document.getElementById("extraAttrToggle");
+    const extraAttrLabel = document.getElementById("extraAttrLabel");
     const themeDesc = document.getElementById("themeDesc");
     const cliCmd = document.getElementById("cliCmd");
     const statusBadge = document.getElementById("statusBadge");
@@ -433,15 +445,20 @@
     function updateUI() {
       const effectiveAccent = customAccent || THEME_DEFAULTS[currentTheme].accent;
       const withCta = ctaToggle.checked;
+      const cleanStock = /^\d+$/.test(String(stockInput.value).trim()) ? String(stockInput.value).trim() : "10";
+      const extraAttrs = extraAttrToggle.checked;
       colorPicker.value = effectiveAccent;
       hexInput.value = effectiveAccent;
       ctaLabel.textContent = withCta ? "CTA Buttons: ON (Opt-In)" : "CTA Buttons: OFF (Default)";
+      extraAttrLabel.textContent = extraAttrs ? "Extra Attributes (Attr 4+): ON" : "Extra Attributes (Attr 4+): OFF";
       themeDesc.textContent = THEME_DEFAULTS[currentTheme].desc;
-      statusBadge.textContent = `${currentTheme} · ${effectiveAccent} · CTA ${withCta ? "ON" : "OFF"}`;
+      statusBadge.textContent = `${currentTheme} · ${effectiveAccent} · CTA ${withCta ? "ON" : "OFF"} · Stock ${cleanStock}`;
 
       let cmd = `python scripts/theme_registry.py --set-default ${currentTheme}`;
       if (customAccent) cmd += ` --accent-color "${customAccent}"`;
+      if (cleanStock !== "10") cmd += ` --default-stock "${cleanStock}"`;
       if (withCta) cmd += " --with-cta";
+      if (extraAttrs) cmd += " --enable-extra-attributes";
       cliCmd.textContent = cmd;
 
       themeBtns.forEach(b => b.classList.toggle("active", b.dataset.theme === currentTheme));
@@ -463,6 +480,8 @@
     }));
     document.getElementById("resetColorBtn").addEventListener("click", () => { customAccent = ""; updateUI(); });
     ctaToggle.addEventListener("change", updateUI);
+    stockInput.addEventListener("input", updateUI);
+    extraAttrToggle.addEventListener("change", updateUI);
     document.getElementById("copyBtn").addEventListener("click", () => {
       if (navigator.clipboard) navigator.clipboard.writeText(cliCmd.textContent);
       const btn = document.getElementById("copyBtn");

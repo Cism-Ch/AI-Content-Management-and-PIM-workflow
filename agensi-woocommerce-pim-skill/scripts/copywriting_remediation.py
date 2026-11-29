@@ -23,25 +23,28 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 SEVERE_WORDS = [
-    # English
+    # English (synchronized with audit_aioseo_sentences.py)
     r"unbelievable", r"revolutionary", r"game[- ]changer", r"game[- ]changing",
     r"masterpiece", r"breathtaking", r"unmatched", r"unparalleled", r"unprecedented",
     r"spectacular", r"phenomenal", r"exceptional", r"extraordinary", r"magical",
     r"sublime", r"ultimate", r"flawless", r"fabulous", r"miraculous", r"mind[- ]blowing",
     r"stunning", r"incredible", r"colossal", r"monstrous", r"invincible",
-    r"groundbreaking", r"sensational",
-    # French
+    r"groundbreaking", r"sensational", r"perfection",
+    # French (synchronized with audit_aioseo_sentences.py)
     r"incroyable(s)?", r"révolutionnaire(s)?", r"le summum",
     r"chef-d'œuvre(s)?", r"chef-d’œuvre(s)?", r"époustouflant(e)?(s)?",
-    r"inégalé(e)?(s)?", r"sans précédent", r"phénoménal(e)?(s)?", r"phénoménaux",
-    r"exceptionnel(le)?(s)?", r"extraordinaire(s)?", r"magique(s)?",
-    r"ultime(s)?", r"parfait(e)?(s)?", r"fabuleux(se)?(s)?", r"formidable(s)?",
+    r"inégalé(e)?(s)?", r"sans précédent", r"spectaculaire(s)?",
+    r"phénoménal(e)?(s)?", r"phénoménaux", r"exceptionnel(le)?(s)?",
+    r"extraordinaire(s)?", r"magique(s)?", r"sublime(s)?", r"ultime(s)?",
+    r"parfait(e)?(s)?", r"fabuleux(se)?(s)?", r"formidable(s)?",
     r"merveilleux(se)?(s)?", r"prodigieux(se)?(s)?", r"monstrueux(se)?(s)?",
-    r"majestueux(se)?(s)?", r"majestueusement", r"fièrement", r"pulvérise(nt)?",
-    r"victorieusement", r"magnifique(s)?", r"magnifiquement", r"somptueux(se)?(s)?",
-    r"luxueux(se)?(s)?", r"prestigieux(se)?(s)?", r"divin(e)?(s)?",
-    r"invulnérable(s)?", r"rutilant(e)?(s)?", r"impitoyable(s)?",
-    r"sensationnel(le)?(s)?", r"inestimable(s)?",
+    r"colossal(e)?(s)?", r"colossaux", r"vertigineux(se)?(s)?",
+    r"inestimable(s)?", r"magistral(e)?(s)?", r"magistraux",
+    r"sensationnel(le)?(s)?", r"invulnérable(s)?", r"rutilant(e)?(s)?",
+    r"impitoyable(s)?", r"somptueux(se)?(s)?", r"luxueux(se)?(s)?",
+    r"majestueux(se)?(s)?", r"majestueusement", r"fièrement",
+    r"pulvérise(nt)?", r"victorieusement", r"magnifique(s)?",
+    r"magnifiquement", r"prestigieux(se)?(s)?", r"divin(e)?(s)?",
 ]
 
 SUBSTRING_REPLACEMENTS = {
@@ -93,7 +96,7 @@ def get_editorial_text(data: dict) -> str:
     parts = []
     sd = data.get("short_description", {})
     if isinstance(sd, dict):
-        for k in ("teaser", "brand_line", "marketing_conclusion", "slogan_final"):
+        for k in ("title_format", "teaser", "brand_line", "marketing_conclusion", "slogan_final"):
             if isinstance(sd.get(k), str) and sd[k].strip():
                 parts.append(sd[k])
         for f in sd.get("features", []):
@@ -101,8 +104,24 @@ def get_editorial_text(data: dict) -> str:
                 for k in ("feature", "benefice", "benefit"):
                     if isinstance(f.get(k), str) and f[k].strip():
                         parts.append(f[k])
+        sd_seo = sd.get("seo")
+        if isinstance(sd_seo, dict):
+            for k in ("meta_title", "meta_description"):
+                if isinstance(sd_seo.get(k), str) and sd_seo[k].strip():
+                    parts.append(sd_seo[k])
     ld = data.get("long_description", {})
     if isinstance(ld, dict):
+        if isinstance(ld.get("h1"), str) and ld["h1"].strip():
+            parts.append(ld["h1"])
+        exp_box = ld.get("experience_box")
+        if isinstance(exp_box, dict):
+            if isinstance(exp_box.get("box_title"), str) and exp_box["box_title"].strip():
+                parts.append(exp_box["box_title"])
+            for itm in exp_box.get("items", []):
+                if isinstance(itm, dict):
+                    for k in ("feature", "benefice", "benefit"):
+                        if isinstance(itm.get(k), str) and itm[k].strip():
+                            parts.append(itm[k])
         if isinstance(ld.get("intro_paragraph"), str):
             parts.append(ld["intro_paragraph"])
         for s in ld.get("sections", []):
@@ -112,6 +131,11 @@ def get_editorial_text(data: dict) -> str:
                 for p in s.get("paragraphs", []):
                     if isinstance(p, str):
                         parts.append(p)
+        ld_seo = ld.get("seo")
+        if isinstance(ld_seo, dict):
+            for k in ("meta_title", "meta_description"):
+                if isinstance(ld_seo.get(k), str) and ld_seo[k].strip():
+                    parts.append(ld_seo[k])
     return " ".join(parts)
 
 
@@ -138,7 +162,7 @@ def rewrite_dict(obj) -> int:
             if isinstance(v, str) and k in (
                 "title_format", "brand_line", "marketing_conclusion", "teaser",
                 "slogan_final", "feature", "benefice", "benefit", "intro_paragraph",
-                "h2_title", "box_title",
+                "h1", "h2_title", "box_title", "meta_title", "meta_description",
             ):
                 new_v = rewrite_text(v)
                 if new_v != v:
@@ -163,14 +187,18 @@ def run_detect(args) -> None:
     json_files = collect_json_files(args.products_dir)
     compiled = [(w, re.compile(rf"\b(?:{w})\b", re.IGNORECASE | re.UNICODE)) for w in SEVERE_WORDS]
     failing = []
+    read_errors = []
 
     for fp in json_files:
+        rel_fp = os.path.relpath(fp, args.products_dir) if os.path.isdir(args.products_dir) else os.path.basename(fp)
         try:
             if os.path.getsize(fp) > MAX_FILE_BYTES:
+                read_errors.append(f"{rel_fp}: exceeds {MAX_FILE_BYTES} bytes safety limit.")
                 continue
             with open(fp, "r", encoding="utf-8") as f:
                 data = json.load(f)
-        except Exception:
+        except Exception as exc:
+            read_errors.append(f"{rel_fp}: JSON read/parse error ({exc}).")
             continue
 
         flagged_sents = []
@@ -206,14 +234,27 @@ def run_detect(args) -> None:
             w_str = ", ".join(f"`{w}`" for w in pack["words"])
             s_str = "<br>".join(f"- {s}" for s in pack["sentences"][:3])
             lines.append(f"| {idx} | `{pack['file']}` | {w_str} | {s_str} |")
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=out_path.suffix or ".md", dir=str(out_path.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+            os.replace(tmp_name, out_path)
+        except Exception:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+            raise
 
-    print(f"[INFO] Audited {len(json_files)} JSON file(s): {len(failing)} flagged with hyperboles.")
+    print(f"[INFO] Audited {len(json_files)} JSON file(s): {len(failing)} flagged with hyperboles, {len(read_errors)} read error(s).")
+    for err in read_errors:
+        print(f"  [ERR]  {err}")
     for pack in failing:
         print(f"  [FAIL] {pack['file']}: {', '.join(pack['words'])}")
     if args.output:
         print(f"[INFO] Report written to: {args.output}")
+    if read_errors:
+        sys.exit(1)
     if args.fail_on_detect and failing:
         sys.exit(1)
 

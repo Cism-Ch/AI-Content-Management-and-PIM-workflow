@@ -11,6 +11,9 @@
     "store_name": "{{STORE_NAME}}",
     "city": "{{CITY}}",
     "currency": "{{CURRENCY}}",
+    "default_stock": "10",
+    "sku_nomenclature": "[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]",
+    "enable_extra_attributes": false,
     "editorial_formula": {
       "preset": "standard",
       "target_words_min": 450,
@@ -68,14 +71,20 @@
       "ram": "",
       "storage": "",
       "price": "{{PRICE}}",
-      "stock": "10",
+      "stock": "",
       "sku_suffix": ""
     }
   ],
   "key_specifications": {
     "processor": "",
     "dimensions": "",
-    "weight": ""
+    "weight": "",
+    "print_technology": "",
+    "print_speed": "",
+    "print_resolution": "",
+    "duplex": "",
+    "connectivity_wifi": "",
+    "paper_sizes": ""
   },
   "woocommerce_csv": {
     "ID": "",
@@ -85,7 +94,7 @@
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
-    "Stock": "10",
+    "Stock": "",
     "Regular price": "{{PRICE}}",
     "Categories": "",
     "Tags": "[MARQUE], [MODELE], [SERIE], Imprimante, [TYPOLOGIE_MULTIFONCTION/LASER/JET_ENCRE], [CONNECTIVITE_WIFI/ETHERNET], [VITESSE_PPM], [RECTO_VERSO], {{CITY}}, {{STORE_NAME}}",
@@ -96,9 +105,9 @@
     "Attribute 1 global": "1",
     "Attribute 4 name": "",
     "Attribute 4 value(s)": "",
-    "Attribute 4 default": "X.XXX kg",
-    "Attribute 4 visible": "1",
-    "Attribute 4 global": "1"
+    "Attribute 4 default": "",
+    "Attribute 4 visible": "0",
+    "Attribute 4 global": "0"
   },
   "short_description": {
     "title_format": "[MARQUE] [MODELE] : TAGLINE",
@@ -184,7 +193,103 @@
       }
     ],
     "full_specs": {
+      "header": {
+        "title": "Fiche Technique : [MARQUE] [MODELE]",
+        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+      },
+      "sections": [
+        {
+          "name": "Impression",
+          "rows": [
+            {
+              "label": "Technologie",
+              "valeur": ""
+            },
+            {
+              "label": "Vitesse d'impression",
+              "valeur": ""
+            },
+            {
+              "label": "Résolution",
+              "valeur": ""
+            },
+            {
+              "label": "Recto-Verso",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Gestion Papier",
+          "rows": [
+            {
+              "label": "Formats supportés",
+              "valeur": ""
+            },
+            {
+              "label": "Capacité bac",
+              "valeur": ""
+            },
+            {
+              "label": "Fonctions",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Connectivité",
+          "rows": [
+            {
+              "label": "Interfaces",
+              "valeur": ""
+            },
+            {
+              "label": "Wi-Fi / Mobile",
+              "valeur": ""
+            },
+            {
+              "label": "Compatibilité OS",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Design & Physique",
+          "rows": [
+            {
+              "label": "Dimensions",
+              "valeur": ""
+            },
+            {
+              "label": "Poids",
+              "valeur": ""
+            },
+            {
+              "label": "Consommables",
+              "valeur": ""
+            },
+            {
+              "label": "Coloris",
+              "valeur": ""
+            }
+          ]
+        }
+      ],
       "footer": {
+        "sources": [
+          {
+            "name": "{{BRAND}} Official Store",
+            "url": ""
+          },
+          {
+            "name": "Generic Web Search",
+            "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}"
+          },
+          {
+            "name": "Technical Specifications Search",
+            "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}+specifications"
+          }
+        ],
         "disclaimer": "Specifications Disclaimer: Technical specifications and product visuals are provided for informational purposes based on official manufacturer documentation. Minor variations may occur depending on production batches and regional models. Please verify your selected configuration before completing your order."
       }
     },

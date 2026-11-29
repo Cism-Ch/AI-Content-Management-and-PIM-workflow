@@ -11,6 +11,9 @@
     "store_name": "{{STORE_NAME}}",
     "city": "{{CITY}}",
     "currency": "{{CURRENCY}}",
+    "default_stock": "10",
+    "sku_nomenclature": "[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]",
+    "enable_extra_attributes": false,
     "editorial_formula": {
       "preset": "standard",
       "target_words_min": 450,
@@ -68,7 +71,7 @@
       "ram": "",
       "storage": "",
       "price": "{{PRICE}}",
-      "stock": "10",
+      "stock": "",
       "sku_suffix": ""
     }
   ],
@@ -82,7 +85,9 @@
     "storage_options": [],
     "os": "",
     "dimensions": "",
-    "weight": ""
+    "weight": "",
+    "screen_resolution": "",
+    "ports": ""
   },
   "woocommerce_csv": {
     "ID": "",
@@ -92,7 +97,7 @@
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
-    "Stock": "10",
+    "Stock": "",
     "Regular price": "{{PRICE}}",
     "Categories": "High-Tech > Ordinateurs > PC Portables > [MARQUE]",
     "Tags": "[MARQUE], [MODELE], [SERIE], PC Portable, Laptop, Windows, [TAILLE_ECRAN], [PROCESSEUR], [RAM], [SSD_GO/TO], [CARTE_GRAPHIQUE], {{CITY}}, {{STORE_NAME}}",
@@ -113,9 +118,9 @@
     "Attribute 3 global": "1",
     "Attribute 4 name": "",
     "Attribute 4 value(s)": "",
-    "Attribute 4 default": "X.XXX kg",
-    "Attribute 4 visible": "1",
-    "Attribute 4 global": "1"
+    "Attribute 4 default": "",
+    "Attribute 4 visible": "0",
+    "Attribute 4 global": "0"
   },
   "short_description": {
     "title_format": "[MARQUE] [MODELE] : TAGLINE",
@@ -201,7 +206,137 @@
       }
     ],
     "full_specs": {
+      "header": {
+        "title": "Fiche Technique : [MARQUE] [MODELE]",
+        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+      },
+      "sections": [
+        {
+          "name": "Design & Châssis",
+          "rows": [
+            {
+              "label": "Dimensions",
+              "valeur": ""
+            },
+            {
+              "label": "Poids",
+              "valeur": ""
+            },
+            {
+              "label": "Matériaux",
+              "valeur": ""
+            },
+            {
+              "label": "Coloris",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Écran",
+          "rows": [
+            {
+              "label": "Taille",
+              "valeur": ""
+            },
+            {
+              "label": "Technologie",
+              "valeur": ""
+            },
+            {
+              "label": "Définition",
+              "valeur": ""
+            },
+            {
+              "label": "Rafraîchissement",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Performances",
+          "rows": [
+            {
+              "label": "Processeur (CPU)",
+              "valeur": ""
+            },
+            {
+              "label": "Carte Graphique (GPU)",
+              "valeur": ""
+            },
+            {
+              "label": "Mémoire vive (RAM)",
+              "valeur": ""
+            },
+            {
+              "label": "Stockage (SSD)",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Batterie & Charge",
+          "rows": [
+            {
+              "label": "Capacité batterie",
+              "valeur": ""
+            },
+            {
+              "label": "Chargeur inclus",
+              "valeur": ""
+            },
+            {
+              "label": "Autonomie annoncée",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Connectique & Multimédia",
+          "rows": [
+            {
+              "label": "Ports",
+              "valeur": ""
+            },
+            {
+              "label": "Wi-Fi & Bluetooth",
+              "valeur": ""
+            },
+            {
+              "label": "Webcam & Audio",
+              "valeur": ""
+            },
+            {
+              "label": "Clavier & Sécurité",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Système",
+          "rows": [
+            {
+              "label": "Système d'exploitation",
+              "valeur": ""
+            }
+          ]
+        }
+      ],
       "footer": {
+        "sources": [
+          {
+            "name": "{{BRAND}} Official Store",
+            "url": ""
+          },
+          {
+            "name": "Generic Web Search",
+            "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}"
+          },
+          {
+            "name": "Technical Specifications Search",
+            "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}+specifications"
+          }
+        ],
         "disclaimer": "Specifications Disclaimer: Technical specifications and product visuals are provided for informational purposes based on official manufacturer documentation. Minor variations may occur depending on production batches and regional models. Please verify your selected configuration before completing your order."
       }
     },

@@ -8,7 +8,7 @@ Reads one or more QA-validated Parent Product JSON files, compiles their LONG + 
   - 1 Parent row (Type=variable) with full HTML descriptions, aggregated attribute values, tags, and categories
   - N Child rows (Type=variation) generated strictly from `paired_variants` (zero blind Cartesian expansion),
     linked to the parent via the `Parent` column with deterministic unique SKUs, individual prices, and stock.
-  - Or 1 Simple row (Type=simple) if `paired_variants` is absent or has Type=simple (preserving Attributes 1-5).
+  - Or 1 Simple row (Type=simple) if `paired_variants` is absent or has Type=simple (Attributes 1-3 by default; Attribute 4+ opt-in via --enable-extra-attributes).
 
 Security & Reliability (V4.4):
   - CSV Formula Injection (CWE-1236) neutralization on all non-HTML cells
@@ -25,8 +25,10 @@ Usage:
 import argparse
 import csv
 import json
+import os
 import re
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
@@ -51,9 +53,20 @@ WOOCOMMERCE_HEADERS = [
     "Attribute 1 name", "Attribute 1 value(s)", "Attribute 1 default", "Attribute 1 visible", "Attribute 1 global",
     "Attribute 2 name", "Attribute 2 value(s)", "Attribute 2 default", "Attribute 2 visible", "Attribute 2 global",
     "Attribute 3 name", "Attribute 3 value(s)", "Attribute 3 default", "Attribute 3 visible", "Attribute 3 global",
-    "Attribute 4 name", "Attribute 4 value(s)", "Attribute 4 default", "Attribute 4 visible", "Attribute 4 global",
-    "Attribute 5 name", "Attribute 5 value(s)", "Attribute 5 default", "Attribute 5 visible", "Attribute 5 global",
 ]
+
+
+def build_woocommerce_headers(extra_attr_indices: List[int]) -> List[str]:
+    headers = list(WOOCOMMERCE_HEADERS)
+    for idx in sorted(set(i for i in extra_attr_indices if i >= 4)):
+        headers.extend([
+            f"Attribute {idx} name",
+            f"Attribute {idx} value(s)",
+            f"Attribute {idx} default",
+            f"Attribute {idx} visible",
+            f"Attribute {idx} global",
+        ])
+    return headers
 
 
 def ascii_token(text: str) -> str:
@@ -144,6 +157,8 @@ def parse_price(raw_price: Any) -> str:
 
 
 def load_taxonomy_set(taxonomy_csv: Path) -> Set[str]:
+    if taxonomy_csv.stat().st_size > MAX_FILE_BYTES:
+        raise ValueError(f"Taxonomy CSV exceeds maximum allowed size ({MAX_FILE_BYTES} bytes): {taxonomy_csv}")
     valid_paths: Set[str] = set()
     with open(taxonomy_csv, "r", encoding="utf-8-sig") as f:
         reader = csv.reader(f)
@@ -183,6 +198,10 @@ def compile_product_rows(
     theme: Optional[str] = None,
     accent_color: Optional[str] = None,
     pack_slug: Optional[str] = None,
+    default_stock: Optional[str] = None,
+    enable_extra_attributes: Optional[bool] = None,
+    cfg_default_stock: str = "10",
+    cfg_enable_extra_attributes: bool = False,
 ) -> List[Dict[str, str]]:
     if json_path.stat().st_size > MAX_FILE_BYTES:
         raise ValueError(f"JSON file exceeds max allowed size ({MAX_FILE_BYTES} bytes): {json_path}")
@@ -208,8 +227,8 @@ def compile_product_rows(
         theme=theme,
         accent_color=accent_color,
     )
-    (prod_out / f"short-{slug}.html").write_text(short_html, encoding="utf-8")
-    (prod_out / f"long-{slug}.html").write_text(long_html, encoding="utf-8")
+    bpp.atomic_write_text(prod_out / f"short-{slug}.html", short_html, encoding="utf-8")
+    bpp.atomic_write_text(prod_out / f"long-{slug}.html", long_html, encoding="utf-8")
 
     woo = dict(data.get("woocommerce_csv", {}))
     parent_sku = str(
@@ -226,28 +245,65 @@ def compile_product_rows(
             if cat_entry not in taxonomy_set:
                 taxonomy_warnings.append(f"[{parent_sku}] Category '{cat_entry}' not found in taxonomy CSV.")
 
-    # Optional Attribute 4 (Weight / Poids or Processor / Processeur): never auto-forced when omitted
+    # Attributes 1-3 are active by default; Attribute 4+ are disabled unless explicitly enabled
+    # Priority: CLI > generation_metadata > theme_config.json > False / "10"
+    gen_meta = data.get("generation_metadata") or {}
+    if enable_extra_attributes is not None:
+        eff_extra = bool(enable_extra_attributes)
+    elif "enable_extra_attributes" in gen_meta:
+        eff_extra = bool(gen_meta.get("enable_extra_attributes"))
+    else:
+        eff_extra = bool(cfg_enable_extra_attributes)
+
     a1_name = str(woo.get("Attribute 1 name") or "Color").strip()
     a2_name = str(woo.get("Attribute 2 name") or "").strip()
     a3_name = str(woo.get("Attribute 3 name") or "").strip()
-    a4_name = str(woo.get("Attribute 4 name") or "").strip()
-    a4_raw = str(woo.get("Attribute 4 value(s)", "")).strip()
-    if a4_name in ("Weight", "Poids"):
-        weight_source = (
-            a4_raw
-            or str(data.get("key_specifications", {}).get("weight") or "").strip()
-            or str(data.get("key_specifications", {}).get("weight_kg") or "").strip()
-        )
-        normalized_kg = bpp.convert_weight_to_kg(weight_source, group=group) if weight_source else ""
-        a4_val = normalized_kg or ("" if weight_source.lower() in ("n/a", "na", "tbd", "none", "null") else weight_source)
-        if not a4_val:
-            a4_name = ""
+
+    extra_attrs: Dict[int, Dict[str, str]] = {}
+    if eff_extra:
+        for k in list(woo.keys()):
+            m = re.match(r"^Attribute\s+(\d+)\s+name$", str(k).strip())
+            if not m:
+                continue
+            idx = int(m.group(1))
+            if idx < 4:
+                continue
+            attr_name = str(woo.get(f"Attribute {idx} name") or "").strip()
+            attr_raw = str(woo.get(f"Attribute {idx} value(s)", "")).replace("|", ",").strip()
+            if attr_name in ("Weight", "Poids"):
+                weight_source = (
+                    attr_raw
+                    or str(data.get("key_specifications", {}).get("weight") or "").strip()
+                    or str(data.get("key_specifications", {}).get("weight_kg") or "").strip()
+                )
+                normalized_kg = bpp.convert_weight_to_kg(weight_source, group=group) if weight_source else ""
+                attr_val = normalized_kg or ("" if weight_source.lower() in ("n/a", "na", "tbd", "none", "null") else weight_source)
+            else:
+                attr_val = attr_raw
+            if attr_name and attr_val:
+                attr_def = str(woo.get(f"Attribute {idx} default") or attr_val.split(",")[0].strip()).strip()
+                extra_attrs[idx] = {
+                    "name": attr_name,
+                    "val": attr_val,
+                    "default": attr_def,
+                }
+
+    def _apply_extra_attrs(row: Dict[str, str], include_default: bool = True) -> None:
+        for idx, info in sorted(extra_attrs.items()):
+            row[f"Attribute {idx} name"] = info["name"]
+            row[f"Attribute {idx} value(s)"] = info["val"]
+            if include_default:
+                row[f"Attribute {idx} default"] = info["default"]
+            row[f"Attribute {idx} visible"] = "1"
+            row[f"Attribute {idx} global"] = "1"
+
+    raw_meta_stock = str(gen_meta.get("default_stock") or "").strip()
+    if default_stock not in (None, ""):
+        eff_default_stock = str(default_stock).strip()
+    elif raw_meta_stock and not raw_meta_stock.startswith("{{"):
+        eff_default_stock = raw_meta_stock
     else:
-        a4_val = a4_raw
-
-    a5_name = str(woo.get("Attribute 5 name") or "").strip()
-    a5_val = str(woo.get("Attribute 5 value(s)", "")).strip()
-
+        eff_default_stock = str(cfg_default_stock or "10").strip() or "10"
     paired = data.get("paired_variants") or []
     is_variable = len(paired) > 0 and str(woo.get("Type", "variable")).strip().lower() != "simple"
 
@@ -289,17 +345,8 @@ def compile_product_rows(
             "Attribute 3 default": rams[0] if rams else "",
             "Attribute 3 visible": "1" if rams else "",
             "Attribute 3 global": "1" if rams else "",
-            "Attribute 4 name": a4_name if a4_val else "",
-            "Attribute 4 value(s)": a4_val,
-            "Attribute 4 default": a4_val,
-            "Attribute 4 visible": "1" if (a4_name and a4_val) else "",
-            "Attribute 4 global": "1" if (a4_name and a4_val) else "",
-            "Attribute 5 name": a5_name if a5_val else "",
-            "Attribute 5 value(s)": a5_val,
-            "Attribute 5 default": a5_val,
-            "Attribute 5 visible": "1" if (a5_name and a5_val) else "",
-            "Attribute 5 global": "1" if (a5_name and a5_val) else "",
         })
+        _apply_extra_attrs(parent_row, include_default=True)
         rows.append(sanitize_csv_row(parent_row))
 
         for pv in paired:
@@ -307,7 +354,16 @@ def compile_product_rows(
             v_storage = str(pv.get("storage") or pv.get("rom") or "").strip()
             v_ram = str(pv.get("ram") or "").strip()
             v_price = parse_price(pv.get("price") or woo.get("Regular price") or "")
-            v_stock = str(pv.get("stock") or woo.get("Stock") or "10").strip()
+            pv_stock_raw = pv.get("stock")
+            woo_stock_raw = woo.get("Stock")
+            if pv_stock_raw is not None and str(pv_stock_raw).strip() != "":
+                v_stock = str(pv_stock_raw).strip()
+            elif default_stock not in (None, ""):
+                v_stock = str(default_stock).strip()
+            elif woo_stock_raw is not None and str(woo_stock_raw).strip() != "":
+                v_stock = str(woo_stock_raw).strip()
+            else:
+                v_stock = eff_default_stock
 
             suffix = str(pv.get("sku_suffix", "")).strip()
             if not suffix:
@@ -342,15 +398,8 @@ def compile_product_rows(
                 "Attribute 3 value(s)": v_ram,
                 "Attribute 3 visible": "1" if v_ram else "",
                 "Attribute 3 global": "1" if v_ram else "",
-                "Attribute 4 name": a4_name if a4_val else "",
-                "Attribute 4 value(s)": a4_val,
-                "Attribute 4 visible": "1" if (a4_name and a4_val) else "",
-                "Attribute 4 global": "1" if (a4_name and a4_val) else "",
-                "Attribute 5 name": a5_name if a5_val else "",
-                "Attribute 5 value(s)": a5_val,
-                "Attribute 5 visible": "1" if (a5_name and a5_val) else "",
-                "Attribute 5 global": "1" if (a5_name and a5_val) else "",
             })
+            _apply_extra_attrs(child_row, include_default=False)
             rows.append(sanitize_csv_row(child_row))
     else:
         a1_val = str(woo.get("Attribute 1 value(s)", "")).replace("|", ",").strip()
@@ -368,7 +417,11 @@ def compile_product_rows(
             "Short description": bpp.clean_html_for_csv(short_html),
             "Description": bpp.clean_html_for_csv(long_html),
             "In stock?": "1",
-            "Stock": str(woo.get("Stock", "10")),
+            "Stock": (
+                str(woo.get("Stock")).strip()
+                if (woo.get("Stock") is not None and str(woo.get("Stock")).strip() != "" and default_stock in (None, ""))
+                else eff_default_stock
+            ),
             "Regular price": parse_price(woo.get("Regular price", "")),
             "Categories": categories,
             "Tags": normalize_tags(woo.get("Tags", "")),
@@ -387,17 +440,8 @@ def compile_product_rows(
             "Attribute 3 default": str(woo.get("Attribute 3 default", "")).strip(),
             "Attribute 3 visible": "1" if (a3_name and a3_val) else "",
             "Attribute 3 global": "1" if (a3_name and a3_val) else "",
-            "Attribute 4 name": a4_name if a4_val else "",
-            "Attribute 4 value(s)": a4_val,
-            "Attribute 4 default": a4_val,
-            "Attribute 4 visible": "1" if (a4_name and a4_val) else "",
-            "Attribute 4 global": "1" if (a4_name and a4_val) else "",
-            "Attribute 5 name": a5_name if a5_val else "",
-            "Attribute 5 value(s)": a5_val,
-            "Attribute 5 default": a5_val,
-            "Attribute 5 visible": "1" if (a5_name and a5_val) else "",
-            "Attribute 5 global": "1" if (a5_name and a5_val) else "",
         })
+        _apply_extra_attrs(simple_row, include_default=True)
         rows.append(sanitize_csv_row(simple_row))
 
     return rows
@@ -415,9 +459,16 @@ def main() -> None:
     parser.add_argument("--accent-color", default=None, help="Custom brand accent color in #RRGGBB hex format.")
     parser.add_argument("--with-cta", action="store_true", help="Force-enable bottom CTA buttons in long HTML.")
     parser.add_argument("--no-cta", action="store_true", help="Force-disable bottom CTA buttons in long HTML.")
+    parser.add_argument("--default-stock", default=None, help="Default stock per variant if unspecified (default: '10').")
+    parser.add_argument("--enable-extra-attributes", action="store_true", help="Include user-requested Attribute 4+ columns in CSV export.")
     parser.add_argument("--taxonomy-csv", default="", help="Optional store categories CSV to verify taxonomy paths.")
     args = parser.parse_args()
     cta_override = True if args.with_cta else (False if args.no_cta else None)
+    cfg = theme_registry.load_config()
+    cli_default_stock = str(args.default_stock).strip() if args.default_stock is not None else None
+    cli_extra_attrs = True if args.enable_extra_attributes else None
+    cfg_default_stock = str(cfg.get("default_stock", "10")).strip() or "10"
+    cfg_extra_attrs = bool(cfg.get("enable_extra_attributes", False))
 
     inp = Path(args.input)
     if inp.is_file():
@@ -460,6 +511,10 @@ def main() -> None:
                 theme=args.theme,
                 accent_color=args.accent_color,
                 pack_slug=pack_slugs[jf],
+                default_stock=cli_default_stock,
+                enable_extra_attributes=cli_extra_attrs,
+                cfg_default_stock=cfg_default_stock,
+                cfg_enable_extra_attributes=cfg_extra_attrs,
             )
         )
 
@@ -470,12 +525,27 @@ def main() -> None:
         print(f"[FAIL] Duplicate SKUs detected in export: {dups}")
         sys.exit(1)
 
+    extra_indices: List[int] = []
+    for r in all_rows:
+        for k, v in r.items():
+            m = re.match(r"^Attribute\s+(\d+)\s+name$", k)
+            if m and int(m.group(1)) >= 4 and str(v or "").strip():
+                extra_indices.append(int(m.group(1)))
+    csv_headers = build_woocommerce_headers(extra_indices)
+
     out_csv = Path(args.output_csv)
     out_csv.parent.mkdir(parents=True, exist_ok=True)
-    with open(out_csv, "w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=WOOCOMMERCE_HEADERS)
-        writer.writeheader()
-        writer.writerows(all_rows)
+    fd, tmp_csv = tempfile.mkstemp(prefix=".tmp_", suffix=".csv", dir=str(out_csv.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=csv_headers, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(all_rows)
+        os.replace(tmp_csv, out_csv)
+    except Exception:
+        if os.path.exists(tmp_csv):
+            os.unlink(tmp_csv)
+        raise
 
     var_parents = sum(1 for r in all_rows if r["Type"] == "variable")
     var_children = sum(1 for r in all_rows if r["Type"] == "variation")

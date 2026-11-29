@@ -10,7 +10,7 @@ This skill turns raw product requests (single model or full catalog batch, High-
 
 All bundled Python scripts run on **Python 3.9+ standard library only** (zero third-party `pip` installs required) and enforce defense-in-depth security hardening (HTML/XSS escaping, safe `http(s)` URL validation, CSV formula injection neutralization, path traversal & slug collision protection, 10 MB DoS guard, and atomic file writes). Resolve all script and reference paths relative to this skill's root directory (`<SKILL_DIR>`).
 
-For a complete, 100% QA-passing reference structure before drafting, inspect `<SKILL_DIR>/reference/example-product.json`.
+For the complete indexed technical reference manual (schemas, CLI options, attribute/stock/nomenclature rules, security, and troubleshooting), see [`reference/REFERENCE.md`](./reference/REFERENCE.md). For a complete, 100% QA-passing reference structure before drafting, inspect `<SKILL_DIR>/reference/example-product.json`.
 
 ---
 
@@ -59,6 +59,10 @@ Extract these from the user prompt if provided; otherwise apply the neutral defa
 | `cta_label` | Secondary CTA button label (used only when CTA is enabled) | `Visit Official Store` (FR: `Voir la Boutique Officielle`) |
 | `city` | Optional target city/region for local-intent meta title & tags | *(omit if global)* |
 | `currency` | Price currency code (`USD`, `EUR`, etc.) | `USD` |
+| `default_stock` | Default stock quantity per variant on first production (asked at onboarding) | `10` |
+| `sku_nomenclature` | SKU & naming convention to follow across parents, variations, and slugs | `[BRAND]-[MODEL]-[SKU]` / `[PARENT]-[STORAGE]-[RAM]-[COLOR]` |
+| `inventory_file` | Optional attached CSV / XLSX / JSON listing available models, variants, stock, colors, and prices *(a cleaned file accelerates agent processing)* | *(optional)* |
+| `extra_attributes` | Additional WooCommerce attributes beyond Attributes 1–3 (`Attribute 4` is disabled by default; `Attribute 5` is removed; extra attributes are opt-in on user request) | `OFF` *(Attributes 1–3 only)* |
 | `editorial_preset` | Editorial word-count profile (`compact`, `standard`, `longform`, or `custom`) | `standard` (auto-adapt to user target) |
 | `theme` | Visual template layout (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`) | Saved default in `reference/theme_config.json` (`editorial-slate`) |
 | `accent_color` | Custom brand accent hex color (`#RRGGBB`, auto WCAG contrast) | Theme default (or saved in `reference/theme_config.json`) |
@@ -67,18 +71,25 @@ Extract these from the user prompt if provided; otherwise apply the neutral defa
 
 ---
 
-## Step 0 — Language Detection & Theme Onboarding
+## Step 0 — Language Detection, Onboarding (Theme, Stock, Nomenclature & Catalog File)
 
 1. **Detect Language First (`en` or `fr`)**: Identify whether the user wrote in English or French (or specified a target storefront language) and lock `generation_metadata.language` to `"en"` or `"fr"`.
-2. **Resolve Visual Theme, Brand Color & CTA (4-Priority Non-Blocking Policy)**:
-   - **Priority 1 (Explicit Request)**: If the user specified a theme, `#RRGGBB` accent color, or CTA preference in their prompt, pass `--theme`, `--accent-color`, and/or `--with-cta` directly.
-   - **Priority 2 (Saved Persistent Default)**: Inspect `reference/theme_config.json` (or run `python <SKILL_DIR>/scripts/theme_registry.py --show`). If `"confirmed_by_user": true`, apply the saved default silently without asking again.
-   - **Priority 3 (First-Time Interactive Onboarding)**: If `"confirmed_by_user": false` AND the session is interactive (the user did not request an unattended/default-only run), share `<SKILL_DIR>/reference/html/theme-preview.html` (100% offline studio) and ask **one concise question**: preferred theme (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`), optional `#RRGGBB` brand accent color, and CTA `OFF` (default) or `ON`. Then persist their choice as the new permanent default:
+2. **Resolve Visual Theme, Default Stock, Nomenclature, Extra Attributes & Catalog File (4-Priority Non-Blocking Policy)**:
+   - **Priority 1 (Explicit Request)**: If the user already specified theme, `#RRGGBB` accent color, CTA, default stock, nomenclature, extra attributes, or attached a catalog/inventory file (CSV, XLSX, JSON, etc.), apply those values directly.
+   - **Priority 2 (Saved Persistent Default)**: Inspect `reference/theme_config.json` (or run `python <SKILL_DIR>/scripts/theme_registry.py --show`). If `"confirmed_by_user": true`, apply the saved defaults silently without asking again.
+   - **Priority 3 (First-Time Interactive Onboarding)**: If `"confirmed_by_user": false` AND the session is interactive (the user did not request an unattended/default-only run), share `<SKILL_DIR>/reference/html/theme-preview.html` (100% offline studio) and ask **one concise onboarding message** covering:
+     - **Visual Theme, Accent Color & CTA**: preferred theme (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`), optional `#RRGGBB` brand accent color, and CTA `OFF` (default) or `ON`.
+     - **Default Stock**: stock quantity to assign per variant on first production (defaults to **`10`** if left unspecified).
+     - **Workflow Nomenclature**: SKU and naming convention to follow (e.g., `[BRAND]-[MODEL]-[SKU]` / `[PARENT]-[STORAGE]-[RAM]-[COLOR]` or the merchant's own SKU/naming convention).
+     - **Optional Attached Inventory / Catalog File**: invite the user to attach any CSV (or other structured file) specifying available models, variants, colors, prices, and stock levels — noting that a **cleaned input file significantly speeds up agent processing** while applying the full workflow.
+     - **Optional Extra WooCommerce Attributes**: clarify that only Attributes 1–3 (`Color`/`Couleur`, `Storage`/`Stockage`, `RAM`) are active by default (`Attribute 4` is disabled by default; `Attribute 5` is removed) and ask if they need any additional attributes.
+     Then persist their choices as the new permanent default:
      ```bash
-     python <SKILL_DIR>/scripts/theme_registry.py --set-default "<theme>" --accent-color "<#RRGGBB>"
+     python <SKILL_DIR>/scripts/theme_registry.py --set-default "<theme>" --accent-color "<#RRGGBB>" --default-stock "<10>" --nomenclature "<pattern>"
      # Append --with-cta if the user opted into CTA buttons
+     # Append --enable-extra-attributes if the user explicitly requested Attribute 4 / extra attributes
      ```
-   - **Priority 4 (Autonomous / Non-Interactive Fallback)**: If the user asks for an immediate batch/default run without questions, proceed directly with `reference/theme_config.json` (`editorial-slate`, CTA `OFF`).
+   - **Priority 4 (Autonomous / Non-Interactive Fallback)**: If the user asks for an immediate batch/default run without questions, proceed directly with `reference/theme_config.json` (`editorial-slate`, CTA `OFF`, `default_stock="10"`, `Attribute 4` disabled).
 
 ---
 
@@ -156,9 +167,10 @@ Keep the **AIOSEO readability ratios invariant** while adapting the structural f
   1. `Attribute 1 name`: `Color` (or `Couleur`)
   2. `Attribute 2 name`: `Storage` (or `Stockage`) *(optional for audio/wearable/appliance)*
   3. `Attribute 3 name`: `RAM` *(optional for audio/wearable/appliance)*
-  4. `Attribute 4 name`: *(optional)* `Processor` *(for PCs)* or `Weight` (`Poids`) *(omit if weight is unavailable, composite, or handled via WooCommerce shipping)*
-  5. `Attribute 5 name`: `Network` *(optional, e.g., `5G`, `4G`, `Wi-Fi 7`)*
+  4. `Attribute 4` *(disabled by default)*: Leave empty (`Attribute 4 name: ""`, `Attribute 4 value(s): ""`, `Attribute 4 visible: "0"`, `Attribute 4 global: "0"`) unless explicitly requested by the user. `Attribute 5` is removed from default exports.
+  5. **Extra Attributes (User-Requested Only)**: Any additional attribute (`Attribute 4`, `Attribute 5`, etc., such as `Processor`, `Weight`, `Warranty`, or custom store attributes) may be added **only when explicitly requested by the user**, passed via `--enable-extra-attributes` in `run_pipeline.py` / `compile_woocommerce_csv.py`.
 - Synchronize `Attribute 1/2/3 value(s)` with the exact values present in root `paired_variants[]`.
+- Apply the user's chosen `default_stock` (`"10"` by default if unspecified) and `sku_nomenclature` across `woocommerce_csv` and `paired_variants[]` (or import exact per-variant stock/color/price rows directly from any attached catalog CSV/file).
 
 ---
 
@@ -178,6 +190,8 @@ python <SKILL_DIR>/scripts/run_pipeline.py \
 Useful optional flags:
 - `--theme editorial-slate|nordic-emerald|obsidian-amber|classic-orange` — per-run theme override (defaults to `reference/theme_config.json`).
 - `--accent-color "#RRGGBB"` — custom brand hex accent with automatic WCAG contrast.
+- `--default-stock "10"` — default stock quantity for variants without an explicit stock value (defaults to `"10"`).
+- `--enable-extra-attributes` — opt-in flag to include `Attribute 4+` columns in the exported WooCommerce CSV when explicitly requested by the user (`Attribute 4` is disabled by default; `Attribute 5` is removed from defaults).
 - `--with-cta --store-url "https://example.com/store" --cta-label "Visit Official Store"` — enable optional bottom CTA buttons.
 - `--taxonomy-csv "<path/to/categories.csv>"` — verify every `Categories` path (`Parent > Child`) against existing WooCommerce categories to prevent duplicate category creation.
 - `--strict-data` — treat factual validator warnings as fatal errors.
@@ -200,8 +214,9 @@ If any gate fails (`exit 1`), fix the reported field directly in the Parent Prod
 - `scripts/build_product_pack.py` — Security-hardened HTML compiler for themed `short-*.html` + `long-*.html` (embedded specs, opt-in CTA, XSS escaping, URL validation, path traversal guard).
 - `scripts/compile_woocommerce_csv.py` — End-to-end themed HTML + Parent-Child WooCommerce CSV compiler (CSV formula neutralization, slug collision protection, locale-aware pricing, taxonomy check).
 - `scripts/validate_html_template.py` — Theme-agnostic strict validator + defense-in-depth HTML/XSS security check for compiled LONG + SHORT HTML.
+- `reference/REFERENCE.md` — Complete indexed technical guide with section anchors and direct links to every schema, template, CLI flag, and troubleshooting rule.
 - `reference/example-product.json` — Complete, 100% QA-passing Parent Product JSON reference example.
-- `reference/theme_config.json` — Persistent default theme, brand accent hex color, and CTA opt-in state.
+- `reference/theme_config.json` — Persistent default theme, brand accent hex color, CTA opt-in state, `default_stock`, `sku_nomenclature`, and `enable_extra_attributes`.
 - `reference/schemas/` — 9 neutral V4.4 product pack JSON templates (with `editorial_formula` and optional weight) + `category_specs_map.json`.
 - `reference/html/` — Offline interactive `theme-preview.html`, neutral HTML templates (`TEMPLATE_LONG.html`, `TEMPLATE_SHORT.html`, `TEMPLATE_APPLIANCE_LONG.html`, `TEMPLATE_APPLIANCE_SHORT.html`), and `Template-woocommerce-import.csv`.
 
@@ -213,4 +228,4 @@ A run is complete only when **all** items below succeed with exit code `0`:
 - [ ] Language (`en` or `fr`) detected from the user before drafting and recorded in `generation_metadata.language`.
 - [ ] Parent Product JSON saved with verified specs (weight omitted if unverified), `paired_variants`, `generation_metadata.editorial_formula`, and 3 neutral `http(s)` sources.
 - [ ] `scripts/run_pipeline.py` returns `[ALL 6 GATES PASSED]` (`exit 0`): all 4 JSON QA gates passed, themed `long-*.html` + `short-*.html` compiled and validated (no standalone `specs-*.html`, 0 XSS/unsafe patterns), and Parent-Child WooCommerce CSV built with 0 duplicate SKUs.
-- [ ] Final delivery summary explicitly reports the applied language, theme/accent color, CTA mode, and editorial formula (`preset`, target word range, H2 layout, and measured `T/N` ratio).
+- [ ] Final delivery summary explicitly reports the applied language, theme/accent color, CTA mode, `default_stock`, `sku_nomenclature`, WooCommerce attributes mode (`Attributes 1–3` default vs `extra_attributes` enabled), and editorial formula (`preset`, target word range, H2 layout, and measured `T/N` ratio).

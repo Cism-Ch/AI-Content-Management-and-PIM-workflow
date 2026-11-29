@@ -20,8 +20,10 @@ Usage:
 
 import argparse
 import json
+import os
 import re
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -38,6 +40,14 @@ VALID_STATUSES = {"available", "discontinued", "upcoming", "limited"}
 VALID_CONFIDENCE = {"high", "medium", "low"}
 MIN_SOURCES = 2
 MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
+FORBIDDEN_THIRD_PARTY_DOMAINS = (
+    "gsmarena.com",
+    "lesnumeriques.com",
+    "frandroid.com",
+    "kimovil.com",
+    "versus.com",
+    "nanoreview.net",
+)
 
 VAGUE_TERMS = [
     "très bon", "rapide", "grande capacité", "haute définition", "performant",
@@ -68,9 +78,9 @@ def is_placeholder(value: Any) -> bool:
 
 
 def is_valid_url(url: str) -> bool:
-    """Strict safe HTTP/HTTPS URL validator (rejects javascript:, data:, quotes, control chars)."""
+    """Strict safe HTTP/HTTPS URL validator (rejects javascript:, data:, backslashes, credentials, quotes, control chars)."""
     u = str(url or "").strip()
-    if not u or any(ch in u for ch in ('"', "'", "<", ">", " ", "\t", "\r", "\n")):
+    if not u or any(ch in u for ch in ('"', "'", "<", ">", "\\", " ", "\t", "\r", "\n")):
         return False
     if any(ord(ch) < 32 for ch in u):
         return False
@@ -78,7 +88,14 @@ def is_valid_url(url: str) -> bool:
         parsed = urlparse(u)
     except ValueError:
         return False
-    return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc) and "." in parsed.netloc
+    host = (parsed.hostname or "").lower()
+    return (
+        parsed.scheme.lower() in ("http", "https")
+        and bool(host)
+        and "." in host
+        and parsed.username is None
+        and parsed.password is None
+    )
 
 
 def validate_optional_weight_syntax(weight_val: Any) -> Optional[str]:
@@ -193,9 +210,10 @@ class ProductDataValidator:
 
             suffix = str(pv.get("sku_suffix", "")).strip()
             if suffix:
-                if suffix in seen_skus:
-                    self._err("PAIRED_VARIANTS_DUP_SKU", f"Duplicate sku_suffix '{suffix}' in paired_variants.")
-                seen_skus.add(suffix)
+                suf_key = suffix.upper()
+                if suf_key in seen_skus:
+                    self._err("PAIRED_VARIANTS_DUP_SKU", f"Duplicate sku_suffix '{suffix}' in paired_variants (case-insensitive).")
+                seen_skus.add(suf_key)
 
         woo = self.data.get("woocommerce_csv", {})
         if isinstance(woo, dict):
@@ -207,11 +225,13 @@ class ProductDataValidator:
             for attr_key, pv_set, code, label in sync_checks:
                 if pv_set:
                     raw_attr = str(woo.get(attr_key, ""))
-                    if raw_attr:
-                        attr_set = {x.strip().lower() for x in re.split(r"[,|]", raw_attr) if x.strip()}
-                        orphans = attr_set - pv_set
-                        if orphans:
-                            self._warn(code, f"{attr_key} {label} missing from paired_variants: {sorted(orphans)}")
+                    attr_set = {x.strip().lower() for x in re.split(r"[,|]", raw_attr) if x.strip()} if raw_attr else set()
+                    orphans_in_attr = attr_set - pv_set
+                    if orphans_in_attr:
+                        self._warn(code, f"{attr_key} {label} missing from paired_variants: {sorted(orphans_in_attr)}")
+                    missing_in_attr = pv_set - attr_set
+                    if missing_in_attr:
+                        self._warn(code, f"paired_variants {label} missing from {attr_key}: {sorted(missing_in_attr)}")
 
     def validate_specifications(self) -> None:
         specs = self.data.get("key_specifications")
@@ -264,6 +284,8 @@ class ProductDataValidator:
                 name = s.get("name")
                 if url and not is_valid_url(url):
                     self._err("SOURCE_UNSAFE_URL", f"Invalid or unsafe URL in {block_name}[{idx}]: '{url}'. Only http(s) URLs are allowed.")
+                elif url and any(dom in url.lower() for dom in FORBIDDEN_THIRD_PARTY_DOMAINS):
+                    self._err("SOURCE_FORBIDDEN_DOMAIN", f"Forbidden third-party review/competitor domain in {block_name}[{idx}]: '{url}'.")
                 elif not is_placeholder(name) and is_valid_url(url):
                     valid_urls.add(url)
 
@@ -362,7 +384,17 @@ def main() -> None:
             print(f"    [WARN] [{w['code']}] {w['message']}")
 
     if args.json_report:
-        Path(args.json_report).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+        report_target = Path(args.json_report)
+        report_target.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=str(report_target.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fw:
+                json.dump(results, fw, ensure_ascii=False, indent=2)
+            os.replace(tmp_name, report_target)
+        except Exception:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+            raise
 
     passed = sum(1 for r in results if r["is_valid"])
     print(f"\nSUMMARY: {passed}/{len(results)} valid")

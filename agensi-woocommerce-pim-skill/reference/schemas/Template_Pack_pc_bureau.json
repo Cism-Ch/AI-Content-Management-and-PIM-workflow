@@ -11,6 +11,9 @@
     "store_name": "{{STORE_NAME}}",
     "city": "{{CITY}}",
     "currency": "{{CURRENCY}}",
+    "default_stock": "10",
+    "sku_nomenclature": "[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]",
+    "enable_extra_attributes": false,
     "editorial_formula": {
       "preset": "standard",
       "target_words_min": 450,
@@ -68,7 +71,7 @@
       "ram": "",
       "storage": "",
       "price": "{{PRICE}}",
-      "stock": "10",
+      "stock": "",
       "sku_suffix": ""
     }
   ],
@@ -89,7 +92,7 @@
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
-    "Stock": "10",
+    "Stock": "",
     "Regular price": "{{PRICE}}",
     "Categories": "",
     "Tags": "[MARQUE], [MODELE], [SERIE], PC Bureau, Ordinateur de Bureau, [TYPOLOGIE_MINI_PC/TOUR], [PROCESSEUR], [RAM], [SSD_GO/TO], [CARTE_GRAPHIQUE], {{CITY}}, {{STORE_NAME}}",
@@ -110,9 +113,9 @@
     "Attribute 3 global": "1",
     "Attribute 4 name": "",
     "Attribute 4 value(s)": "",
-    "Attribute 4 default": "X.XXX kg",
-    "Attribute 4 visible": "1",
-    "Attribute 4 global": "1"
+    "Attribute 4 default": "",
+    "Attribute 4 visible": "0",
+    "Attribute 4 global": "0"
   },
   "short_description": {
     "title_format": "[MARQUE] [MODELE] : TAGLINE",
@@ -198,7 +201,112 @@
       }
     ],
     "full_specs": {
+      "header": {
+        "title": "Fiche Technique : [MARQUE] [MODELE]",
+        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
+      },
+      "sections": [
+        {
+          "name": "Processeur & Graphismes",
+          "rows": [
+            {
+              "label": "Processeur (CPU)",
+              "valeur": ""
+            },
+            {
+              "label": "Fréquence / Cœurs",
+              "valeur": ""
+            },
+            {
+              "label": "Carte Graphique (GPU)",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Mémoire & Stockage",
+          "rows": [
+            {
+              "label": "Mémoire vive (RAM)",
+              "valeur": ""
+            },
+            {
+              "label": "Stockage (SSD/HDD)",
+              "valeur": ""
+            },
+            {
+              "label": "Évolutivité",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Connectique & Réseau",
+          "rows": [
+            {
+              "label": "Ports USB / Vidéo",
+              "valeur": ""
+            },
+            {
+              "label": "Réseau Filaire & Sans-fil",
+              "valeur": ""
+            },
+            {
+              "label": "Audio",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Boîtier & Alimentation",
+          "rows": [
+            {
+              "label": "Format",
+              "valeur": ""
+            },
+            {
+              "label": "Dimensions",
+              "valeur": ""
+            },
+            {
+              "label": "Poids",
+              "valeur": ""
+            },
+            {
+              "label": "Alimentation",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Système & Logiciel",
+          "rows": [
+            {
+              "label": "Système d'exploitation",
+              "valeur": ""
+            },
+            {
+              "label": "Accessoires inclus",
+              "valeur": ""
+            }
+          ]
+        }
+      ],
       "footer": {
+        "sources": [
+          {
+            "name": "{{BRAND}} Official Store",
+            "url": ""
+          },
+          {
+            "name": "Generic Web Search",
+            "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}"
+          },
+          {
+            "name": "Technical Specifications Search",
+            "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}+specifications"
+          }
+        ],
         "disclaimer": "Specifications Disclaimer: Technical specifications and product visuals are provided for informational purposes based on official manufacturer documentation. Minor variations may occur depending on production batches and regional models. Please verify your selected configuration before completing your order."
       }
     },
