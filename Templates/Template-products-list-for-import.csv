@@ -1,2 +1,3 @@
-ID,Type,SKU,Name,Published,Visibility in catalog,Short description,Description,In stock?,Stock,Regular price,Categories,Tags,Attribute 1 name,Attribute 1 value(s),Attribute 1 default,Attribute 1 visible
-,simple,product model sku,product name,1,visible,,,1,10,,,,color,,,1
+ID,Type,SKU,Name,Published,Visibility in catalog,Short description,Description,In stock?,Stock,Regular price,Categories,Tags,Parent,Attribute 1 name,Attribute 1 value(s),Attribute 1 default,Attribute 1 visible,Attribute 1 global,Attribute 2 name,Attribute 2 value(s),Attribute 2 default,Attribute 2 visible,Attribute 2 global,Attribute 3 name,Attribute 3 value(s),Attribute 3 default,Attribute 3 visible,Attribute 3 global
+,variable,BRAND-MODEL,Brand Model,1,visible,,,1,,,Category > Subcategory,"Brand, Model, Category",,Color,"Black, Silver",Black,1,1,Storage,"128 GB, 256 GB",128 GB,1,1,RAM,"8 GB",8 GB,1,1
+,variation,BRAND-MODEL-128GB-8GB-BLACK,Brand Model - 128 GB / 8 GB / Black,1,visible,,,1,10,499,,,BRAND-MODEL,Color,Black,,1,1,Storage,128 GB,,1,1,RAM,8 GB,,1,1

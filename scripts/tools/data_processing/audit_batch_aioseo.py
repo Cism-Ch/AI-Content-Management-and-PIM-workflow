@@ -27,7 +27,7 @@ def main() -> None:
     parser.add_argument("--files", nargs="+", help="Explicit list of JSON files.")
     parser.add_argument("--file", default="", help="Single JSON file (legacy compatibility).")
     parser.add_argument("--lang", choices=["auto", "en", "fr"], default="auto", help="Language mode (default: auto).")
-    parser.add_argument("--max-long-pct", type=float, default=0.0, help="Max % of sentences > 20 words (default: 0.0).")
+    parser.add_argument("--max-long-pct", type=float, default=0.0, help="Max percentage of sentences > 20 words (default: 0.0).")
     parser.add_argument("--min-words", type=int, default=None, help="Override minimum editorial word count.")
     parser.add_argument("--max-words", type=int, default=None, help="Override maximum editorial word count.")
     args = parser.parse_args()

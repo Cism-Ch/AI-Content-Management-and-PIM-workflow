@@ -2,6 +2,8 @@
 
 Ce document constitue la **source de vérité opérationnelle et la charte d'excellence** pour l'ensemble des agents autonomes intervenant dans ce workspace e-commerce (My-eStore & catalogues génériques EN/FR).
 
+Pour le manuel technique complet indexé (schémas, options CLI, règles attributs/stock/nomenclature, sécurité et dépannage), consulter [`Docs/REFERENCE.md`](Docs/REFERENCE.md). Pour un exemple JSON 100 % QA-PASS, consulter [`Templates/example-product.json`](Templates/example-product.json).
+
 ---
 
 ## 🗺️ 1. Architecture des Workflows Agentiques (V4.4 — Parent-First Audit Gate)
@@ -40,16 +42,15 @@ La production industrielle repose sur **5 Workflows Spécialisés** interconnect
 
 ---
 
-## 🌐 2. Détection de Langue (EN/FR), Thèmes Visuels & CTA Optionnels
+## 🌐 2. Détection de Langue (EN/FR), Onboarding Complet, Thèmes & CTA Optionnels
 
 1. **Détection Préalable EN / FR** : Avant toute rédaction, l'agent détecte automatiquement la langue de la demande (`fr` ou `en`), verrouille `generation_metadata.language` (`"fr"` ou `"en"`), et rédige 100% du pack (copywriting, H1/H2, tableau technique, SEO, attributs) dans cette langue.
-2. **Studio Hors-Ligne & 4 Thèmes (`config/theme_config.json`)** :
-   - 4 thèmes CSS inline WooCommerce-safe : `editorial-slate` *(défaut)*, `nordic-emerald`, `obsidian-amber`, `classic-orange`.
-   - Couleur d'accent personnalisable (`--accent-color "#RRGGBB"`) avec contraste WCAG 2.1 calculé automatiquement via [`scripts/theme_registry.py`](scripts/theme_registry.py).
-   - Aperçu interactif 100% hors-ligne : [`Templates/theme-preview.html`](Templates/theme-preview.html).
-   - **Politique d'onboarding 4 priorités (non bloquante)** : (1) choix explicite dans le prompt → (2) défaut confirmé dans `config/theme_config.json` → (3) premier lancement interactif : proposer `Templates/theme-preview.html` en 1 question puis sauvegarder via `python scripts/theme_registry.py --set-default <theme> --accent-color "<#HEX>"` → (4) fallback autonome silencieux (`editorial-slate`, CTA `OFF`).
+2. **Onboarding Complet & Studio Hors-Ligne (`config/theme_config.json`)** :
+   - 4 thèmes CSS inline WooCommerce-safe : `editorial-slate` *(défaut)*, `nordic-emerald`, `obsidian-amber`, `classic-orange`, avec couleur d'accent `#RRGGBB` WCAG via [`scripts/theme_registry.py`](scripts/theme_registry.py) et aperçu hors-ligne [`Templates/theme-preview.html`](Templates/theme-preview.html).
+   - **Paramètres persistés à l'onboarding** : thème, couleur `#RRGGBB`, CTA (`OFF` par défaut), **stock par défaut** (`default_stock: "10"`), **nomenclature SKU** (`sku_nomenclature: "[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]"`), **attributs supplémentaires** (`enable_extra_attributes: false`), et détection d'un éventuel **fichier catalogue / inventaire joint** (`CSV`, `XLSX`, `JSON` — un fichier propre accélère le traitement).
+   - **Politique d'onboarding 4 priorités (non bloquante)** : (1) choix explicite dans le prompt → (2) défaut confirmé dans `config/theme_config.json` → (3) premier lancement interactif : proposer `Templates/theme-preview.html` et demander en 1 message thème/couleur/CTA, stock par défaut, nomenclature, attributs supplémentaires et fichier catalogue éventuel, puis sauvegarder via `python scripts/theme_registry.py --set-default <theme> --accent-color "<#HEX>" --default-stock "<qty>"` → (4) fallback autonome silencieux (`editorial-slate`, CTA `OFF`, stock `10`, attributs 1–3).
 3. **Boutons CTA désactivés par défaut** : Les boutons CTA en bas de `long-*.html` sont **désactivés par défaut** (`default_with_cta: false`). Ils s'activent uniquement à la demande via `--with-cta` (ou via `theme_registry.py --set-default ... --with-cta`).
-4. **Aucun fichier `specs-*.html` séparé** : Le tableau technique est toujours embarqué dans `long-*.html` (`full_specs` / `full_specs_table` imbriqué dans `long_description`).
+4. **Aucun fichier `specs-*.html` séparé & Isolation stricte** : Le tableau technique est toujours embarqué dans `long-*.html`. Les fichiers générés (`product-data/`, `products/`, `output/`) doivent toujours être enregistrés dans l'espace projet actif et jamais dans `.agents/` ou `Templates/`.
 
 ---
 
@@ -76,13 +77,12 @@ Exemple de référence certifié 100% PASS : [`Templates/example-product.json`](
 
 - **Version** : `"template_version": "4.4"` (les scripts acceptent `"4.4"`, `"4.3"`, `"4.2"`, `"4.1"`, `"4.0"`, `"3.4"`).
 - **Emplacement de `full_specs`** : Obligatoirement **à l'intérieur de `long_description`**, avant tout bloc `cta` optionnel.
-- **Attributs WooCommerce (Ordre Officiel)** :
+- **Attributs WooCommerce (Simplifiés : Attributs 1–3 par défaut)** :
   - `Attribute 1 name` : `"Couleur"` (ou `"Color"`)
   - `Attribute 2 name` : `"Stockage"` (ou `"Storage"`) *(optionnel audio/wearable/appliance)*
   - `Attribute 3 name` : `"RAM"` *(optionnel audio/wearable/appliance)*
-  - `Attribute 4 name` : *(optionnel)* `"Processeur"` / `"Processor"` *(PC)* ou `"Poids"` / `"Weight"` *(uniquement si pertinent et vérifié ; laisser vide sinon)*
-  - `Attribute 5 name` : *(optionnel)* `"Réseau"` / `"Network"` *(ex: `5G`, `4G`, `Wi-Fi 7`)*
-- **Déclinaisons Exclusives (`paired_variants`)** : Interdiction absolue du produit cartésien aveugle. Déclarer les couples matériels exacts dans `paired_variants[]` à la racine et synchroniser strictement `Attribute 1, 2, 3 value(s)`.
+  - `Attribute 4+` : **désactivé par défaut** (`Attribute 5` retiré des exports par défaut ; tout attribut supplémentaire n'est exporté que sur demande explicite via `--enable-extra-attributes` ou `enable_extra_attributes: true` dans `config/theme_config.json` / `generation_metadata`).
+- **Déclinaisons Exclusives (`paired_variants`)** : Interdiction absolue du produit cartésien aveugle. Déclarer les couples matériels exacts dans `paired_variants[]` à la racine (avec unicité `sku_suffix` insensible à la casse) et synchroniser de manière bidirectionnelle `Attribute 1, 2, 3 value(s)`.
 
 ---
 
@@ -133,7 +133,7 @@ python scripts/run_pipeline.py \
   --lang auto \
   --store-name "My-eStore"
 ```
-Options utiles : `--theme editorial-slate|nordic-emerald|obsidian-amber|classic-orange`, `--accent-color "#RRGGBB"`, `--with-cta --store-url "https://my-estore.com/boutiques-officielles/" --cta-label "Nos Boutiques Officielles"`, `--taxonomy-csv "Categories_produits_du_store.csv"`, `--strict-data`.
+Options utiles : `--theme editorial-slate|nordic-emerald|obsidian-amber|classic-orange`, `--accent-color "#RRGGBB"`, `--default-stock "10"`, `--enable-extra-attributes` / `--disable-extra-attributes`, `--with-cta --store-url "https://my-estore.com/boutiques-officielles/" --cta-label "Nos Boutiques Officielles"`, `--taxonomy-csv "Categories_produits_du_store.csv"`, `--strict-data`.
 
 ### Scripts Individuels (Appels Ciblés)
 - **Structure JSON V4.4** : `python scripts/tools/product_data/audit_json_structure.py --dir "product-data/[marque]"`
@@ -144,9 +144,9 @@ Options utiles : `--theme editorial-slate|nordic-emerald|obsidian-amber|classic-
 - **Validation HTML & Sécurité** : `python scripts/validate_html_template.py --product-path "products/[marque]/compiled/[slug]" --data "product-data/[marque]/[slug].json"`
 - **Configuration Thème Persistante** : `python scripts/theme_registry.py --show` / `--set-default <theme> --accent-color "<#HEX>"`
 
-### Garanties de Sécurité des Scripts Python (V4.4)
-- **Anti-XSS & HTML/CSS Injection (CWE-79)** : échappement `html.escape()` sur tous les textes/attributs, `esc_comment()` anti-évasion `-->`, validation regex des `column_widths`, contrôle de sécurité HTML dans `validate_html_template.py`.
-- **Validation stricte des URLs (`http`/`https`)** : `urllib.parse.urlparse()` sur toutes les sources et CTA (rejet `javascript:`, `data:`, `vbscript:`).
+### Garanties de Sécurité des Scripts Python (V4.4+)
+- **Anti-XSS & HTML/CSS Injection (CWE-79)** : échappement `html.escape()` sur tous les textes/attributs, `esc_comment()` anti-évasion `-->` / `--!>`, validation regex des `column_widths`, contrôle de sécurité HTML dans `validate_html_template.py` rejetant `<script>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<svg>`, `<form>`, `<meta>/<link>/<base>/<style>`, `javascript:`/`vbscript:`/`data:text/html`, CSS `url()`/`expression()` et `on*=`.
+- **Validation stricte des URLs (`http`/`https`)** : `urllib.parse.urlparse()` sur toutes les sources et CTA (rejet `javascript:`, `data:`, `vbscript:`, backslashes, credentials `user:pass@` et domaines comparateurs/concurrents).
 - **Anti CSV Formula Injection (CWE-1236)** : neutralisation des cellules non-HTML débutant par `=`, `+`, `-`, `@`, `\t`, `\r`.
 - **Anti Path Traversal & Collision de Slugs (CWE-22)** : regex stricte sur `--modele`, vérification de confinement `outdir`, désambiguïsation automatique multi-marques.
 - **Zéro Command Injection (`shell=False`)** + garde `--` (CWE-78/88), limite de lecture `10 Mo` (anti-DoS), et écritures atomiques (`tempfile` + `os.replace`).

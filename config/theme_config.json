@@ -2,6 +2,9 @@
   "default_theme": "editorial-slate",
   "default_accent_color": "",
   "default_with_cta": false,
+  "default_stock": "10",
+  "sku_nomenclature": "[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]",
+  "enable_extra_attributes": false,
   "confirmed_by_user": false,
   "available_themes": [
     "editorial-slate",

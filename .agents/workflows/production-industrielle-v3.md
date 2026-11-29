@@ -12,12 +12,12 @@ Ce document est le **point d'entrée et de routage** de la chaîne de production
 
 ## 📋 Séquence de Production en 4 Phases (V4.4)
 
-### 🌐 Phase 0 : Langue (EN/FR), Thème Visuel & Extraction Données (Modèles Parents)
+### 🌐 Phase 0 : Langue (EN/FR), Onboarding Complet & Extraction Données (Modèles Parents)
 1. **Détection Langue (`en` ou `fr`)** : Verrouiller `generation_metadata.language` selon la langue de l'utilisateur avant toute rédaction.
-2. **Thème, Couleur & CTA** : Résoudre via `config/theme_config.json` (`python scripts/theme_registry.py --show`). Au premier lancement interactif, partager [`Templates/theme-preview.html`](../../Templates/theme-preview.html) puis sauvegarder le défaut choisi (`editorial-slate`, `nordic-emerald`, `obsidian-amber` ou `classic-orange`, `#RRGGBB` optionnel, CTA `OFF` par défaut).
-3. **Sourcing Vérifié en Temps Réel** : Appliquer [`VERIFICATION_IMPERATIVE.md`](../directives/VERIFICATION_IMPERATIVE.md). Ne jamais inventer de SKU, poids, dimensions ou coloris.
-4. **Cadrage `paired_variants` (OBLIGATOIRE AVANT RÉDACTION)** : Formaliser les couples exacts RAM/ROM/Couleur à la racine du JSON parent et synchroniser `Attribute 1, 2, 3 value(s)`.
-5. **Poids Strictement Optionnel** : Aucune fourchette min/max par catégorie n'est imposée. Omettre `weight` / `weight_kg` et `Attribute 4` si le poids n'est pas publié par le constructeur ou s'il s'agit d'un produit multi-blocs (le poids d'expédition colis se gère côté logistique WooCommerce).
+2. **Onboarding (Thème, Stock, Nomenclature, Attributs 1–3 & Fichier Inventaire)** : Résoudre via `config/theme_config.json` (`python scripts/theme_registry.py --show` — manuel complet : [`Docs/REFERENCE.md`](../../Docs/REFERENCE.md)). Au premier lancement interactif, partager [`Templates/theme-preview.html`](../../Templates/theme-preview.html) puis sauvegarder les choix (`editorial-slate` / `nordic-emerald` / `obsidian-amber` / `classic-orange`, `#RRGGBB` optionnel, CTA `OFF`, stock `10`, attributs 1–3 par défaut).
+3. **Sourcing Vérifié en Temps Réel** : Appliquer [`VERIFICATION_IMPERATIVE.md`](../directives/VERIFICATION_IMPERATIVE.md). Ne jamais inventer de SKU, poids, dimensions ou coloris. Si un fichier inventaire (`CSV`/`XLSX`/`JSON`) est fourni, l'utiliser comme référence de variantes/stock/prix.
+4. **Cadrage `paired_variants` (OBLIGATOIRE AVANT RÉDACTION)** : Formaliser les couples exacts RAM/ROM/Couleur à la racine du JSON parent et synchroniser de manière bidirectionnelle `Attribute 1, 2, 3 value(s)`.
+5. **Poids Strictement Optionnel** : Aucune fourchette min/max par catégorie n'est imposée. Omettre `weight` / `weight_kg` si non publié ; `Attribute 4` est désactivé par défaut (`Attribute 5` retiré des defaults).
 
 ### ✍️ Phase A : Rédaction Unitaire 3 Personas & Formule Éditoriale Adaptative
 Rédiger le JSON parent **modèle par modèle (unitairement)** avec `"template_version": "4.4"` :
@@ -35,7 +35,7 @@ Rédiger le JSON parent **modèle par modèle (unitairement)** avec `"template_v
    - `full_specs` (ou `full_specs_table`) **dans `long_description`** avant tout `cta` optionnel.
    - `experience_box.items` : exactement 4 items ; `short_description.features` : 3–4 items.
    - 3 liens sources neutres `http(s)` uniquement (zéro domaine tiers/comparateur).
-   - Ordre des attributs : Attr 1 = Couleur/Color, Attr 2 = Stockage/Storage *(opt.)*, Attr 3 = RAM *(opt.)*, Attr 4 = Processeur *(PC)* ou Poids *(strictement optionnel)*, Attr 5 = Réseau/Network *(opt.)*.
+   - Attributs WooCommerce simplifiés : Attr 1 = Couleur/Color, Attr 2 = Stockage/Storage *(opt.)*, Attr 3 = RAM *(opt.)*. `Attribute 4` est désactivé par défaut (`--enable-extra-attributes` sur demande explicite) ; `Attribute 5` est retiré des defaults.
 
 ### 🔍 Phase B & C : Pipeline Unifié 6 Gates (QA Parent → HTML Thématisé → CSV Parent-Enfant → QA HTML Sécurité)
 Exécuter la commande unique :
@@ -48,7 +48,7 @@ python scripts/run_pipeline.py \
   --store-name "My-eStore" \
   --taxonomy-csv "Categories_produits_du_store.csv"
 ```
-Options : `--theme <theme>`, `--accent-color "#RRGGBB"`, `--with-cta --store-url "https://my-estore.com/boutiques-officielles/" --cta-label "Nos Boutiques Officielles"`, `--strict-data`.
+Options : `--theme <theme>`, `--accent-color "#RRGGBB"`, `--default-stock "10"`, `--enable-extra-attributes` / `--disable-extra-attributes`, `--with-cta --store-url "https://my-estore.com/boutiques-officielles/" --cta-label "Nos Boutiques Officielles"`, `--strict-data`.
 
 *(Appels individuels disponibles si besoin de déboguer un gate précis : `audit_json_structure.py`, `validate_product_data.py`, `audit_batch_aioseo.py`, `copywriting_remediation.py`, `compile_woocommerce_csv.py`, `build_product_pack.py`, `validate_html_template.py`.)*
 

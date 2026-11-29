@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-theme_registry.py — Theme Palette Registry, WCAG Contrast Helper & Persistent Config (V4.2).
+theme_registry.py — Theme Palette Registry, WCAG Contrast Helper & Persistent Config (V4.4).
 
 Single source of truth for the 4 built-in WooCommerce-safe inline CSS themes:
   - editorial-slate (default): minimalist slate + cobalt accent, light 2-column highlights card
@@ -45,6 +45,9 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "default_theme": "editorial-slate",
     "default_accent_color": "",
     "default_with_cta": False,
+    "default_stock": "10",
+    "sku_nomenclature": "[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]",
+    "enable_extra_attributes": False,
     "confirmed_by_user": False,
     "available_themes": list(AVAILABLE_THEMES),
 }
@@ -215,15 +218,21 @@ def get_theme_tokens(theme_name: str, accent_override: str = "") -> Dict[str, st
     }
 
 
+MAX_CONFIG_BYTES = 1 * 1024 * 1024  # 1 MB guard for theme_config.json
+
+
 def load_config(config_path: Path = DEFAULT_CONFIG_PATH) -> Dict[str, Any]:
     cfg = dict(DEFAULT_CONFIG)
     if config_path.is_file():
         try:
-            loaded = json.loads(config_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                cfg.update(loaded)
-        except Exception:
-            pass
+            if config_path.stat().st_size > MAX_CONFIG_BYTES:
+                print(f"[WARN] Theme config exceeds size limit ({MAX_CONFIG_BYTES} bytes); using defaults.", file=sys.stderr)
+            else:
+                loaded = json.loads(config_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    cfg.update(loaded)
+        except Exception as exc:
+            print(f"[WARN] Could not parse theme config '{config_path}' ({exc}); using defaults.", file=sys.stderr)
     cfg["available_themes"] = list(AVAILABLE_THEMES)
     return cfg
 
@@ -234,15 +243,23 @@ def save_config(
     with_cta: bool = False,
     confirmed: bool = True,
     config_path: Path = DEFAULT_CONFIG_PATH,
+    default_stock: str = "10",
+    sku_nomenclature: str = "[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]",
+    enable_extra_attributes: bool = False,
 ) -> Dict[str, Any]:
     t_name = str(theme).strip().lower()
     if t_name not in THEME_DEFAULTS:
         raise ValueError(f"Unknown theme '{t_name}'. Available: {', '.join(AVAILABLE_THEMES)}.")
     clean_accent = validate_hex_color(accent_color)
+    clean_stock = str(default_stock if default_stock not in (None, "") else "10").strip()
+    clean_nom = str(sku_nomenclature or "[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]").strip()
     cfg = {
         "default_theme": t_name,
         "default_accent_color": clean_accent,
         "default_with_cta": bool(with_cta),
+        "default_stock": clean_stock,
+        "sku_nomenclature": clean_nom,
+        "enable_extra_attributes": bool(enable_extra_attributes),
         "confirmed_by_user": bool(confirmed),
         "available_themes": list(AVAILABLE_THEMES),
     }
@@ -296,6 +313,10 @@ def main() -> None:
     parser.add_argument("--accent-color", default=None, help="Set custom brand hex accent color (e.g. '#6D28D9'), or '' to use theme default.")
     parser.add_argument("--with-cta", action="store_true", help="Enable bottom CTA buttons by default.")
     parser.add_argument("--no-cta", action="store_true", help="Disable bottom CTA buttons by default.")
+    parser.add_argument("--default-stock", default=None, help="Set default stock quantity per variant (default: '10').")
+    parser.add_argument("--nomenclature", default=None, help="Set SKU/product naming nomenclature convention.")
+    parser.add_argument("--enable-extra-attributes", action="store_true", help="Enable Attribute 4+ extra attributes by default.")
+    parser.add_argument("--disable-extra-attributes", action="store_true", help="Disable Attribute 4+ extra attributes by default.")
     parser.add_argument("--reset", action="store_true", help="Reset configuration to clean neutral defaults.")
     args = parser.parse_args()
 
@@ -303,7 +324,12 @@ def main() -> None:
 
     try:
         if args.reset:
-            cfg = save_config("editorial-slate", "", False, confirmed=False, config_path=cfg_path)
+            cfg = save_config(
+                "editorial-slate", "", False, confirmed=False, config_path=cfg_path,
+                default_stock="10",
+                sku_nomenclature="[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]",
+                enable_extra_attributes=False,
+            )
             print(f"[OK] Reset theme config to neutral defaults: {cfg_path}")
             print(json.dumps(cfg, indent=2))
             return
@@ -312,9 +338,22 @@ def main() -> None:
             current = load_config(cfg_path)
             accent = args.accent_color if args.accent_color is not None else current.get("default_accent_color", "")
             with_cta = True if args.with_cta else (False if args.no_cta else bool(current.get("default_with_cta", False)))
-            cfg = save_config(args.set_default, accent, with_cta, confirmed=True, config_path=cfg_path)
+            d_stock = args.default_stock if args.default_stock is not None else str(current.get("default_stock", "10"))
+            nom = args.nomenclature if args.nomenclature is not None else str(current.get("sku_nomenclature", DEFAULT_CONFIG["sku_nomenclature"]))
+            extra_attrs = (
+                True if args.enable_extra_attributes
+                else (False if args.disable_extra_attributes else bool(current.get("enable_extra_attributes", False)))
+            )
+            cfg = save_config(
+                args.set_default, accent, with_cta, confirmed=True, config_path=cfg_path,
+                default_stock=d_stock, sku_nomenclature=nom, enable_extra_attributes=extra_attrs,
+            )
             tokens = get_theme_tokens(cfg["default_theme"], cfg["default_accent_color"])
-            print(f"[OK] Saved default theme '{tokens['name']}' (accent={tokens['accent']}, cta={'ON' if cfg['default_with_cta'] else 'OFF'}) -> {cfg_path}")
+            print(
+                f"[OK] Saved default config: theme='{tokens['name']}' (accent={tokens['accent']}, "
+                f"cta={'ON' if cfg['default_with_cta'] else 'OFF'}, stock={cfg['default_stock']}, "
+                f"extra_attrs={'ON' if cfg['enable_extra_attributes'] else 'OFF'}) -> {cfg_path}"
+            )
             return
 
         cfg = load_config(cfg_path)

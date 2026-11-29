@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-validate_html_template.py — Strict HTML Validator for compiled V4.1 LONG + SHORT files.
+validate_html_template.py — Strict Theme-Agnostic HTML & Security Validator for V4.4 LONG + SHORT files.
 
 Validates:
   - short-*.html: clean WooCommerce HTML (<p><strong>...</strong></p>, teaser <p>, <ul> with >=3 <li>,
                   <em> slogan, no div#product-*, AIOSEO metadata comment)
   - long-*.html:  <div id="product-long-description">, styled <h1>, >= min_sections styled editorial <h2>,
                   embedded <table class="product-specs-table"> with >=4 grouped sections & zero "N/A" cells,
-                  sources footer + disclaimer, 2 CTA buttons (#ff4800 and #1d1d1f), zero unreplaced placeholders,
-                  zero forbidden third-party review URLs, and EXACT editorial word count (intro + section <p>
-                  paragraphs only, identical to audit_aioseo_sentences.py) within preset or JSON formula bounds.
+                  sources footer + disclaimer, optional CTA block (verified when present or --with-cta),
+                  zero unreplaced placeholders, zero forbidden third-party review URLs, defense-in-depth
+                  HTML/XSS checks, and EXACT editorial word count (intro + section <p> paragraphs only,
+                  identical to audit_aioseo_sentences.py) within preset or JSON formula bounds.
 
 Supports adaptive presets (`compact`, `standard`, `longform`) or automatic inheritance via `--data <parent.json>`.
 No separate specs-*.html file is allowed (specs must be embedded inside long-*.html).
@@ -34,14 +35,23 @@ UNSAFE_HTML_PATTERNS = [
     (r"<\s*script\b", "Forbidden <script> tag detected"),
     (r"<\s*iframe\b", "Forbidden <iframe> tag detected"),
     (r"<\s*object\b", "Forbidden <object> tag detected"),
+    (r"<\s*embed\b", "Forbidden <embed> tag detected"),
+    (r"<\s*applet\b", "Forbidden <applet> tag detected"),
+    (r"<\s*svg\b", "Forbidden <svg> tag detected"),
+    (r"<\s*form\b", "Forbidden <form> tag detected"),
+    (r"<\s*(?:meta|link|base|style)\b", "Forbidden <meta>/<link>/<base>/<style> tag detected"),
     (r"\b(?:javascript|vbscript)\s*:", "Forbidden javascript:/vbscript: URI scheme detected"),
     (r"data\s*:\s*text/html", "Forbidden data:text/html URI detected"),
+    (r"url\s*\(\s*['\"]?\s*(?:javascript|vbscript|data)\s*:", "Forbidden CSS url() script/data URI detected"),
+    (r"\bexpression\s*\(", "Forbidden legacy CSS expression() detected"),
     (r"<[^>]+\bon[a-z]{2,20}\s*=", "Forbidden inline HTML event handler (on*=) detected"),
 ]
 
 
-def check_html_security(visible_html: str, prefix: str) -> List[str]:
+def check_html_security(visible_html: str, prefix: str, raw_html: str = "") -> List[str]:
     sec_errors: List[str] = []
+    if raw_html and "--!>" in raw_html:
+        sec_errors.append(f"{prefix}: [SECURITY] Forbidden HTML5 comment-breakout sequence '--!>' detected.")
     for pat, msg in UNSAFE_HTML_PATTERNS:
         if re.search(pat, visible_html, re.IGNORECASE):
             sec_errors.append(f"{prefix}: [SECURITY] {msg}.")
@@ -85,7 +95,7 @@ def validate_short_html(html: str) -> List[str]:
         errors.append("SHORT: Unreplaced {{...}} placeholder found.")
     if "<!-- AIOSEO METADATA:" not in html:
         errors.append("SHORT: Missing <!-- AIOSEO METADATA --> block.")
-    errors.extend(check_html_security(visible, "SHORT"))
+    errors.extend(check_html_security(visible, "SHORT", raw_html=html))
     return errors
 
 
@@ -189,7 +199,7 @@ def validate_long_html(
     if orphans:
         errors.append(f"LONG: Unreplaced HTML comment placeholder(s): {orphans}.")
     visible_no_comments = re.sub(r"<!--.*?-->", "", html, flags=re.DOTALL)
-    errors.extend(check_html_security(visible_no_comments, "LONG"))
+    errors.extend(check_html_security(visible_no_comments, "LONG", raw_html=html))
     visible_unescaped = html_lib.unescape(visible_no_comments)
     if re.search(r"\{\{[^}]+\}\}", visible_unescaped):
         errors.append("LONG: Unreplaced {{...}} placeholder found in visible HTML.")
@@ -218,6 +228,8 @@ def resolve_bounds(
     if data_path:
         p = Path(data_path)
         if p.is_file():
+            if p.stat().st_size > MAX_FILE_BYTES:
+                raise ValueError(f"Parent JSON '{p}' exceeds maximum allowed size ({MAX_FILE_BYTES} bytes).")
             raw = json.loads(p.read_text(encoding="utf-8"))
             ef = raw.get("generation_metadata", {}).get("editorial_formula")
             if isinstance(ef, dict):
@@ -247,7 +259,7 @@ def resolve_bounds(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Validate compiled V4.1 short-*.html and long-*.html templates.")
+    parser = argparse.ArgumentParser(description="Validate compiled V4.4 short-*.html and long-*.html templates.")
     parser.add_argument("--product-path", required=True, help="Directory containing compiled short-*.html and long-*.html.")
     parser.add_argument("--data", default=None, help="Optional Parent Product JSON path to auto-inherit editorial_formula bounds.")
     parser.add_argument("--preset", choices=["compact", "standard", "longform"], default=None, help="Word count & section preset.")

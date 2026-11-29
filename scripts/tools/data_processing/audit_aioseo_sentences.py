@@ -80,6 +80,9 @@ FORBIDDEN_HYPERBOLES_FR = [
     r"inestimable(s)?", r"magistral(e)?(s)?", r"magistraux",
     r"sensationnel(le)?(s)?", r"invulnérable(s)?", r"rutilant(e)?(s)?",
     r"impitoyable(s)?", r"somptueux(se)?(s)?", r"luxueux(se)?(s)?",
+    r"majestueux(se)?(s)?", r"majestueusement", r"fièrement",
+    r"pulvérise(nt)?", r"victorieusement", r"magnifique(s)?",
+    r"magnifiquement", r"prestigieux(se)?(s)?", r"divin(e)?(s)?",
 ]
 
 
@@ -184,7 +187,7 @@ def analyze_json(
     long_pct = (len(long_sentences) / total_sentences * 100.0) if total_sentences else 100.0
     transition_pct = (len(transitions_found) / total_sentences * 100.0) if total_sentences else 0.0
 
-    # Hyperbole scan across editorial fields
+    # Hyperbole scan across ALL customer-facing editorial fields (synchronized with copywriting_remediation.py)
     editorial_fields: List[Tuple[str, str]] = []
     sd = data.get("short_description", {})
     if isinstance(sd, dict):
@@ -196,7 +199,23 @@ def analyze_json(
                 for k in ("feature", "benefice", "benefit"):
                     if isinstance(feat.get(k), str) and feat[k].strip():
                         editorial_fields.append((f"short_description.features[{i}].{k}", feat[k]))
+        sd_seo = sd.get("seo")
+        if isinstance(sd_seo, dict):
+            for k in ("meta_title", "meta_description"):
+                if isinstance(sd_seo.get(k), str) and sd_seo[k].strip():
+                    editorial_fields.append((f"short_description.seo.{k}", sd_seo[k]))
 
+    if isinstance(long_desc.get("h1"), str) and long_desc["h1"].strip():
+        editorial_fields.append(("long_description.h1", long_desc["h1"]))
+    exp_box = long_desc.get("experience_box")
+    if isinstance(exp_box, dict):
+        if isinstance(exp_box.get("box_title"), str) and exp_box["box_title"].strip():
+            editorial_fields.append(("long_description.experience_box.box_title", exp_box["box_title"]))
+        for i, itm in enumerate(exp_box.get("items", [])):
+            if isinstance(itm, dict):
+                for k in ("feature", "benefice", "benefit"):
+                    if isinstance(itm.get(k), str) and itm[k].strip():
+                        editorial_fields.append((f"long_description.experience_box.items[{i}].{k}", itm[k]))
     if isinstance(long_desc.get("intro_paragraph"), str):
         editorial_fields.append(("long_description.intro_paragraph", long_desc["intro_paragraph"]))
     for i, sec in enumerate(long_desc.get("sections", [])):
@@ -206,6 +225,11 @@ def analyze_json(
             for j, p in enumerate(sec.get("paragraphs", [])):
                 if isinstance(p, str):
                     editorial_fields.append((f"long_description.sections[{i}].paragraphs[{j}]", p))
+    ld_seo = long_desc.get("seo")
+    if isinstance(ld_seo, dict):
+        for k in ("meta_title", "meta_description"):
+            if isinstance(ld_seo.get(k), str) and ld_seo[k].strip():
+                editorial_fields.append((f"long_description.seo.{k}", ld_seo[k]))
 
     hyperbole_patterns = FORBIDDEN_HYPERBOLES_FR + FORBIDDEN_HYPERBOLES_EN
     hyperboles_found = []

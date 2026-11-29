@@ -37,7 +37,7 @@ MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB DoS guard
 
 def _is_safe_http_url(url: str) -> bool:
     u = str(url or "").strip()
-    if not u or any(ch in u for ch in ('"', "'", "<", ">", " ", "\t", "\r", "\n")):
+    if not u or any(ch in u for ch in ('"', "'", "<", ">", "\\", " ", "\t", "\r", "\n")):
         return False
     if any(ord(ch) < 32 for ch in u):
         return False
@@ -45,7 +45,14 @@ def _is_safe_http_url(url: str) -> bool:
         parsed = urlparse(u)
     except ValueError:
         return False
-    return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc) and "." in parsed.netloc
+    host = (parsed.hostname or "").lower()
+    return (
+        parsed.scheme.lower() in ("http", "https")
+        and bool(host)
+        and "." in host
+        and parsed.username is None
+        and parsed.password is None
+    )
 
 
 def _atomic_write_json(filepath: str, data: Dict[str, Any]) -> None:
@@ -148,10 +155,22 @@ def audit_file(
     elif version not in ("4.4", "4.3", "4.2", "4.1", "4.0", "3.4"):
         issues.append(f"Unsupported version '{version}' (expected '4.4', '4.3', '4.2', '4.1', '4.0', or '3.4').")
 
-    # 2b. Optional adaptive editorial_formula validation
+    # 2b. Optional generation_metadata workflow keys validation
+    gm = data.get("generation_metadata") or {}
+    if isinstance(gm, dict):
+        if "default_stock" in gm and str(gm.get("default_stock", "")).strip():
+            ds_val = str(gm["default_stock"]).strip()
+            if not ds_val.isdigit():
+                issues.append(f"'generation_metadata.default_stock' must be a non-negative integer string (found '{ds_val}').")
+        if "sku_nomenclature" in gm and not isinstance(gm.get("sku_nomenclature"), str):
+            issues.append("'generation_metadata.sku_nomenclature' must be a string.")
+        if "enable_extra_attributes" in gm and not isinstance(gm.get("enable_extra_attributes"), bool):
+            issues.append("'generation_metadata.enable_extra_attributes' must be a boolean.")
+
+    # 2c. Optional adaptive editorial_formula validation
     expected_sections: int | None = None
     expected_paras: int | None = None
-    ef = data.get("generation_metadata", {}).get("editorial_formula")
+    ef = gm.get("editorial_formula") if isinstance(gm, dict) else None
     if ef is not None:
         if not isinstance(ef, dict):
             issues.append("'generation_metadata.editorial_formula' must be an object.")
@@ -346,11 +365,8 @@ def audit_file(
             if a3 and a3 != "RAM":
                 issues.append(f"Attribute 3 name invalid: '{a3}'.")
 
-        if a4 and a4 not in ("Weight", "Poids", "Processor", "Processeur"):
-            issues.append(f"Attribute 4 name must be 'Weight'/'Poids' or 'Processor'/'Processeur' (found '{a4}').")
-        if a5 and a5 not in ("Network", "Réseau"):
-            issues.append(f"Attribute 5 name must be 'Network' or 'Réseau' (found '{a5}').")
-
+        # Attribute 4 is disabled by default; Attribute 5 is removed from defaults.
+        # Any user-requested extra attribute (Attribute 4+) is permitted cleanly.
         if a4 in ("Weight", "Poids"):
             w_val = str(woo.get("Attribute 4 value(s)", "")).strip()
             if w_val.lower() in ("n/a", "na", "tbd", "todo", "null", "none"):
@@ -389,12 +405,13 @@ def audit_file(
                 issues.append(f"paired_variants[{idx}] missing 'color' (or 'color_fr').")
             suf = str(pv.get("sku_suffix", "")).strip()
             if suf:
-                if suf in seen_suffixes:
-                    issues.append(f"Duplicate 'sku_suffix' in paired_variants: '{suf}'.")
-                seen_suffixes.add(suf)
+                suf_key = suf.upper()
+                if suf_key in seen_suffixes:
+                    issues.append(f"Duplicate 'sku_suffix' in paired_variants (case-insensitive): '{suf}'.")
+                seen_suffixes.add(suf_key)
 
-    # 7. Zero competitor/review links inside customer-facing descriptions
-    for block_name in ("long_description", "short_description"):
+    # 7. Zero competitor/review links inside customer-facing descriptions & source blocks
+    for block_name in ("long_description", "short_description", "sources", "sourcing"):
         if block_name in data:
             serialized = json.dumps(data[block_name], ensure_ascii=False).lower()
             for domain in FORBIDDEN_THIRD_PARTY_DOMAINS:

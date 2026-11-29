@@ -18,13 +18,13 @@ Ce workflow est le **point d'entrée unique** de l'usine de production PIM WooCo
 
 ## 🎯 Séquence d'Orchestration V4.4 (Parent-First)
 
-### Étape 0 : Détection Langue (EN/FR) & Onboarding Thème Visuel
+### Étape 0 : Détection Langue (EN/FR) & Onboarding Complet (Thème, Stock, Nomenclature & Inventaire)
 1. **Détecter la langue** (`fr` ou `en`) dès la demande utilisateur et verrouiller `generation_metadata.language`.
-2. **Résoudre le thème visuel, la couleur d'accent `#RRGGBB` et le mode CTA** (politique 4 priorités non bloquante) :
+2. **Résoudre les paramètres persistants** (politique 4 priorités non bloquante — voir [`Docs/REFERENCE.md`](../../Docs/REFERENCE.md)) :
    - Vérifier `config/theme_config.json` via `python scripts/theme_registry.py --show`.
-   - Si `"confirmed_by_user": false` en session interactive (sans thème explicite dans le prompt), partager [`Templates/theme-preview.html`](../../Templates/theme-preview.html) (studio 100% hors-ligne) et demander en **une seule question** : thème (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`), couleur `#RRGGBB` optionnelle, et boutons CTA (`OFF` par défaut ou `ON`). Enregistrer le choix avec :
+   - Si `"confirmed_by_user": false` en session interactive, partager [`Templates/theme-preview.html`](../../Templates/theme-preview.html) (studio hors-ligne) et demander en **un seul message concis** : thème (`editorial-slate`, `nordic-emerald`, `obsidian-amber`, `classic-orange`), couleur `#RRGGBB` optionnelle, CTA (`OFF` par défaut ou `ON`), **stock par défaut** (`10`), **nomenclature SKU**, **attributs supplémentaires au-delà de 1–3** (`OFF` par défaut), et éventuel **fichier catalogue/inventaire joint** (`CSV`/`XLSX`/`JSON`). Enregistrer le choix avec :
      ```bash
-     python scripts/theme_registry.py --set-default "<theme>" --accent-color "<#RRGGBB>"
+     python scripts/theme_registry.py --set-default "<theme>" --accent-color "<#RRGGBB>" --default-stock "<qty>"
      ```
 
 ### Étape 1 : Collecte des Données Brutes & Cadrage des Déclinaisons (L'Investigateur)

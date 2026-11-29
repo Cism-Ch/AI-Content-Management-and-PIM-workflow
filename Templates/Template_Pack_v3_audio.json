@@ -1,11 +1,53 @@
 {
   "template_version": "4.4",
-  "product_type": "audio",
+  "schema_version": "4.4",
+  "product_type": "tech",
+  "template_group": "TECH",
   "energy_rating": "Non spécifiée (voir sur emballage constructeur)",
+  "generation_metadata": {
+    "generated_date": "{{YYYY-MM-DD}}",
+    "confidence_level": "high",
+    "language": "{{LANG_CODE_EN_OR_FR}}",
+    "store_name": "{{STORE_NAME}}",
+    "city": "{{CITY}}",
+    "currency": "{{CURRENCY}}",
+    "default_stock": "10",
+    "sku_nomenclature": "[BRAND]-[MODEL]-[SKU] / [PARENT]-[STORAGE]-[RAM]-[COLOR]",
+    "enable_extra_attributes": false,
+    "editorial_formula": {
+      "preset": "standard",
+      "target_words_min": 450,
+      "target_words_max": 650,
+      "target_sentences": 41,
+      "target_transitions": 15,
+      "sections_count": 3,
+      "paragraphs_per_section": 2,
+      "rationale": "Standard product sheet (450-650 editorial words, 15/41 = 36.6% transitions)."
+    }
+  },
   "metadata": {
     "target_brand": "",
     "target_model": "",
     "generation_date": ""
+  },
+  "product_identity": {
+    "brand": "",
+    "commercial_name": "",
+    "series": "",
+    "category": "audio",
+    "sub_category": "",
+    "status": "available"
+  },
+  "model_numbers": {
+    "primary_sku": "",
+    "regional_variant": "Global / International",
+    "disambiguation_notes": "",
+    "verification_sources": [
+      {
+        "name": "{{BRAND}} Official Store",
+        "url": ""
+      }
+    ]
   },
   "sourcing": {
     "specs_sources": [
@@ -17,6 +59,22 @@
     "pricing_reference": "",
     "official_sku": ""
   },
+  "colors": {
+    "standard": [],
+    "exclusive": [],
+    "default": ""
+  },
+  "paired_variants": [
+    {
+      "color": "",
+      "color_code": "",
+      "ram": "",
+      "storage": "",
+      "price": "{{PRICE}}",
+      "stock": "",
+      "sku_suffix": ""
+    }
+  ],
   "key_specifications": {
     "audio_type": "",
     "drivers": "",
@@ -25,7 +83,12 @@
     "bluetooth": "",
     "ip_rating": "",
     "dimensions": "",
-    "weight": ""
+    "weight": "",
+    "connectivity_bluetooth": "",
+    "driver_size": "",
+    "noise_cancellation": "",
+    "water_resistance": "",
+    "charging_wired": ""
   },
   "woocommerce_csv": {
     "ID": "",
@@ -35,10 +98,10 @@
     "Published": "1",
     "Visibility in catalog": "visible",
     "In stock?": "1",
-    "Stock": "10",
-    "Regular price": "PRIX_FCFA",
+    "Stock": "",
+    "Regular price": "{{PRICE}}",
     "Categories": "",
-    "Tags": "[MARQUE], [MODELE], [SERIE], Audio, [TYPOLOGIE_ECOUTEURS/CASQUE/ENCEINTE], Bluetooth, [AUTONOMIE_H], [REDUCTION_BRUIT_ANC], [ETANCHEITE], Abidjan, My-eStore",
+    "Tags": "[MARQUE], [MODELE], [SERIE], Audio, [TYPOLOGIE_ECOUTEURS/CASQUE/ENCEINTE], Bluetooth, [AUTONOMIE_H], [REDUCTION_BRUIT_ANC], [ETANCHEITE], {{CITY}}, {{STORE_NAME}}",
     "Attribute 1 name": "Color",
     "Attribute 1 value(s)": "",
     "Attribute 1 default": "",
@@ -46,9 +109,9 @@
     "Attribute 1 global": "1",
     "Attribute 4 name": "",
     "Attribute 4 value(s)": "",
-    "Attribute 4 default": "0.XXX kg",
-    "Attribute 4 visible": "1",
-    "Attribute 4 global": "1"
+    "Attribute 4 default": "",
+    "Attribute 4 visible": "0",
+    "Attribute 4 global": "0"
   },
   "short_description": {
     "title_format": "[MARQUE] [MODELE] : TAGLINE",
@@ -133,180 +196,126 @@
         ]
       }
     ],
-    "cta": {
-      "top_link": "#",
-      "top_label": "Remonter pour commander",
-      "boutiques_link": "https://my-estore.com/boutiques-officielles/",
-      "boutiques_label": "Nos Boutiques Officielles"
-    },
     "full_specs": {
-      "footer": {
-        "disclaimer": "Avis de non-responsabilité (Spécifications) : Les caractéristiques techniques et les images de l'appareil sont fournies à titre purement indicatif et proviennent des données officielles des constructeurs et autres sources. Des variations peuvent survenir selon les lots de fabrication et les régions d'importation. Nous vous invitons à vérifier scrupuleusement la configuration exacte que vous avez sélectionnée dans vos options d'achat avant de valider définitivement votre commande."
-      }
-    }
-  },
-  "full_specs": {
-    "header": {
-      "title": "Fiche Technique : [MARQUE] [MODELE]",
-      "subtitle": "Spécifications matérielles certifiées du [MARQUE] [MODELE]."
-    },
-    "sections": [
-      {
-        "name": "Design & Physique",
-        "rows": [
-          {
-            "label": "Dimensions",
-            "valeur": ""
-          },
-          {
-            "label": "Poids",
-            "valeur": ""
-          },
-          {
-            "label": "Type (intra/supra/barre)",
-            "valeur": ""
-          },
-          {
-            "label": "Matériaux",
-            "valeur": ""
-          },
-          {
-            "label": "Coloris",
-            "valeur": ""
-          }
-        ]
+      "header": {
+        "title": "Fiche Technique : [MARQUE] [MODELE]",
+        "subtitle": "Spécifications matérielles du [MARQUE] [MODELE]."
       },
-      {
-        "name": "Audio",
-        "rows": [
-          {
-            "label": "Drivers",
-            "valeur": ""
-          },
-          {
-            "label": "Réponse en fréquence",
-            "valeur": ""
-          },
-          {
-            "label": "Impédance",
-            "valeur": ""
-          },
-          {
-            "label": "ANC",
-            "valeur": ""
-          },
-          {
-            "label": "Codec supportés",
-            "valeur": ""
-          }
-        ]
-      },
-      {
-        "name": "Batterie & Charge",
-        "rows": [
-          {
-            "label": "Autonomie",
-            "valeur": ""
-          },
-          {
-            "label": "Autonomie avec boîtier",
-            "valeur": ""
-          },
-          {
-            "label": "Charge rapide",
-            "valeur": ""
-          },
-          {
-            "label": "Port de charge",
-            "valeur": ""
-          }
-        ]
-      },
-      {
-        "name": "Connectivité",
-        "rows": [
-          {
-            "label": "Bluetooth (version)",
-            "valeur": ""
-          },
-          {
-            "label": "Multipoint",
-            "valeur": ""
-          },
-          {
-            "label": "Filaire (Jack/USB-C)",
-            "valeur": ""
-          },
-          {
-            "label": "Assistant vocal",
-            "valeur": ""
-          }
-        ]
-      },
-      {
-        "name": "Fonctionnalités",
-        "rows": [
-          {
-            "label": "Contrôles tactiles",
-            "valeur": ""
-          },
-          {
-            "label": "Résistance eau (IP)",
-            "valeur": ""
-          },
-          {
-            "label": "Mode transparence",
-            "valeur": ""
-          },
-          {
-            "label": "App compagnon",
-            "valeur": ""
-          }
-        ]
-      },
-      {
-        "name": "Contenu",
-        "rows": [
-          {
-            "label": "Embouts/coussinets",
-            "valeur": ""
-          },
-          {
-            "label": "Câble",
-            "valeur": ""
-          },
-          {
-            "label": "Étui/Boîtier",
-            "valeur": ""
-          }
-        ]
-      }
-    ],
-    "footer": {
-      "sources": [
+      "sections": [
         {
-          "name": "Site Officiel",
-          "url": ""
+          "name": "Design & Ergonomie",
+          "rows": [
+            {
+              "label": "Type",
+              "valeur": ""
+            },
+            {
+              "label": "Poids",
+              "valeur": ""
+            },
+            {
+              "label": "Étanchéité",
+              "valeur": ""
+            },
+            {
+              "label": "Coloris",
+              "valeur": ""
+            }
+          ]
         },
         {
-          "name": "Source Tierce",
-          "url": ""
+          "name": "Audio & Micros",
+          "rows": [
+            {
+              "label": "Transducteurs",
+              "valeur": ""
+            },
+            {
+              "label": "Réduction de bruit",
+              "valeur": ""
+            },
+            {
+              "label": "Codecs Audio",
+              "valeur": ""
+            },
+            {
+              "label": "Microphones",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Batterie & Charge",
+          "rows": [
+            {
+              "label": "Autonomie",
+              "valeur": ""
+            },
+            {
+              "label": "Boîtier / Capacité",
+              "valeur": ""
+            },
+            {
+              "label": "Charge Filaire / Sans-fil",
+              "valeur": ""
+            }
+          ]
+        },
+        {
+          "name": "Connectivité",
+          "rows": [
+            {
+              "label": "Bluetooth",
+              "valeur": ""
+            },
+            {
+              "label": "Multipoint",
+              "valeur": ""
+            },
+            {
+              "label": "Compatibilité",
+              "valeur": ""
+            }
+          ]
         }
       ],
-      "disclaimer": "Données extraites des fiches techniques officielles. Les spécifications peuvent varier selon les régions."
+      "footer": {
+        "sources": [
+          {
+            "name": "{{BRAND}} Official Store",
+            "url": ""
+          },
+          {
+            "name": "Generic Web Search",
+            "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}"
+          },
+          {
+            "name": "Technical Specifications Search",
+            "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}+specifications"
+          }
+        ],
+        "disclaimer": "Specifications Disclaimer: Technical specifications and product visuals are provided for informational purposes based on official manufacturer documentation. Minor variations may occur depending on production batches and regional models. Please verify your selected configuration before completing your order."
+      }
+    },
+    "cta": {
+      "top_link": "#",
+      "top_label": "Back to top to order",
+      "store_link": "{{STORE_CTA_URL}}",
+      "store_label": "{{STORE_CTA_LABEL}}"
     }
   },
-  "generation_metadata": {
-    "language": "fr",
-    "editorial_formula": {
-      "preset": "standard",
-      "target_words_min": 450,
-      "target_words_max": 650,
-      "target_sentences": 41,
-      "target_transitions": 15,
-      "sections_count": 3,
-      "paragraphs_per_section": 2,
-      "rationale": "Standard product sheet (450-650 editorial words, 3 H2 x 2 paragraphs, ~15/41 transitions)."
+  "sources": [
+    {
+      "name": "{{BRAND}} Official Store",
+      "url": ""
+    },
+    {
+      "name": "Generic Web Search",
+      "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}"
+    },
+    {
+      "name": "Technical Specifications Search",
+      "url": "https://www.google.com/search?q={{BRAND}}+{{MODEL}}+specifications"
     }
-  }
+  ]
 }
